@@ -21,7 +21,8 @@ jobs:
       github.event.sender.type != 'Bot' &&
       (github.event_name != 'issue_comment' || github.event.issue.pull_request != null)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Up to 2 attempts x 600 s for the review, plus describe and setup.
+    timeout-minutes: 30
     steps:
       - name: PR Agent
         uses: The-PR-Agent/pr-agent@v0.50.0
@@ -31,12 +32,21 @@ jobs:
           OPENAI__API_BASE: https://opencode.ai/inference/go/openai/v1
           CONFIG__MODEL: openai/deepseek-v4.1-flash
           CONFIG__FALLBACK_MODELS: "[]"
-          # The model is not in PR-Agent's/LiteLLM's tables: give it an input-token budget.
-          # Conservative assumption (not verified against opencode); raise it if the model allows more.
-          CONFIG__CUSTOM_MODEL_MAX_TOKENS: "64000"
-          # The default 120 s per LLM call is too short for a full review with this model
-          # (seen on PR #3: two 120 s timeouts). The job itself stops at 15 minutes.
-          CONFIG__AI_TIMEOUT: "300"
+          # deepseek-v4.1-flash on opencode Go: 1M context window, 384k max output.
+          # The model is not in PR-Agent's/LiteLLM's tables, so it needs an explicit input budget.
+          # 100k is enough for almost any PR. Larger inputs slow the review (high reasoning
+          # scales with input) and PR-Agent compresses diffs above this limit anyway.
+          CONFIG__CUSTOM_MODEL_MAX_TOKENS: "100000"
+          # PR-Agent clamps every model to max_model_tokens (default 32000); raise it to match.
+          CONFIG__MAX_MODEL_TOKENS: "100000"
+          # Reviews generate ~50k output tokens (mostly reasoning) and take more than 300 s.
+          # On the Go endpoint this model only accepts "high"/"max" reasoning, so it cannot be lowered here.
+          CONFIG__AI_TIMEOUT: "600"
+          # Drop review sections that add output without catching bugs.
+          # Security review and the 3-finding limit (default) stay on.
+          PR_REVIEWER__REQUIRE_TESTS_REVIEW: "false"
+          PR_REVIEWER__REQUIRE_ESTIMATE_EFFORT_TO_REVIEW: "false"
+          PR_REVIEWER__REQUIRE_TICKET_ANALYSIS_REVIEW: "false"
           OPENAI_CUSTOM_HEADERS: |-
             x-opencode-session: pr-agent-${{ github.repository_id }}
             User-Agent: pr-agent-action/0.50
