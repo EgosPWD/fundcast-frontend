@@ -70,7 +70,7 @@ export function UploadSection({ token }: { token: string | null }) {
           <ThemedText>{uploadSummary(result)}</ThemedText>
           <StatRow label="Filas enviadas" value={String(result.rows)} />
           <StatRow label="Filas cargadas" value={String(result.rows_inserted)} />
-          <StatRow label="Filas duplicadas" value={String(result.rows_duplicated)} />
+          <StatRow label="Filas duplicadas" value={String(result.rows_duplicated ?? 0)} />
           <StatRow label="Filas inválidas" value={String(result.rows_rejected)} />
           <ThemedText type="small" themeColor="textSecondary">
             Una fila es duplicada si su round_id o su contenido ya está en la base o se repite en el
