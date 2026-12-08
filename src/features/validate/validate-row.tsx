@@ -14,14 +14,16 @@ import { formatUsd } from '@/lib/format';
 
 import { parseActualAmount, saveActualAmount } from './api';
 
-/** One prediction: the AI result, the real result and the field to fill it by hand. */
+const amountText = (value?: number | null) => (value == null ? '' : String(value));
+
+/** One prediction: the AI result and the real result. A pending one shows the field to fill
+ * it by hand; a validated one is read-only until the pencil opens the field again. */
 export function ValidateRow({ item: initial }: { item: PredictionItem }) {
   const { token } = useSession();
   const theme = useTheme();
   const [item, setItem] = useState(initial);
-  const [amount, setAmount] = useState(
-    initial.actual_amount_usd == null ? '' : String(initial.actual_amount_usd),
-  );
+  const [amount, setAmount] = useState(amountText(initial.actual_amount_usd));
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { input } = item;
@@ -35,7 +37,10 @@ export function ValidateRow({ item: initial }: { item: PredictionItem }) {
     setError(null);
     setBusy(true);
     try {
-      setItem(await saveActualAmount(token, item.id, value));
+      const saved = await saveActualAmount(token, item.id, value);
+      setItem(saved);
+      setAmount(amountText(saved.actual_amount_usd));
+      setEditing(false);
     } catch (e) {
       setError(e instanceof ApiError ? e.detail : 'No se pudo guardar. Inténtalo de nuevo.');
     } finally {
@@ -43,6 +48,13 @@ export function ValidateRow({ item: initial }: { item: PredictionItem }) {
     }
   }
 
+  function cancel() {
+    setAmount(amountText(item.actual_amount_usd));
+    setError(null);
+    setEditing(false);
+  }
+
+  const validated = item.actual_amount_usd != null;
   const real = item.actual_amount_usd == null ? 'sin validar' : formatUsd(item.actual_amount_usd);
   return (
     <View style={[styles.row, { borderBottomColor: theme.border }]}>
@@ -53,25 +65,48 @@ export function ValidateRow({ item: initial }: { item: PredictionItem }) {
       <ThemedText type="small" themeColor={item.actual_amount_usd == null ? 'textSecondary' : 'text'}>
         {`Resultado real: ${real}`}
       </ThemedText>
-      <TextField
-        label="Monto real (USD)"
-        accessibilityLabel={`Monto real (USD) de la predicción ${item.id}`}
-        keyboardType="decimal-pad"
-        value={amount}
-        onChangeText={setAmount}
-      />
-      {error ? <Notice tone="error" message={error} /> : null}
-      <Button
-        label="Guardar valor real"
-        accessibilityLabel={`Guardar valor real de la predicción ${item.id}`}
-        variant="secondary"
-        busy={busy}
-        onPress={() => void save()}
-      />
+      {validated && !editing ? (
+        <Button
+          label="✎ Editar"
+          accessibilityLabel={`Editar valor real de la predicción ${item.id}`}
+          variant="secondary"
+          onPress={() => setEditing(true)}
+        />
+      ) : (
+        <>
+          <TextField
+            label="Monto real (USD)"
+            accessibilityLabel={`Monto real (USD) de la predicción ${item.id}`}
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+          />
+          {error ? <Notice tone="error" message={error} /> : null}
+          <View style={styles.actions}>
+            <Button
+              label="Guardar valor real"
+              accessibilityLabel={`Guardar valor real de la predicción ${item.id}`}
+              variant="secondary"
+              busy={busy}
+              onPress={() => void save()}
+            />
+            {editing ? (
+              <Button
+                label="Cancelar"
+                accessibilityLabel={`Cancelar edición de la predicción ${item.id}`}
+                variant="secondary"
+                disabled={busy}
+                onPress={cancel}
+              />
+            ) : null}
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: { borderBottomWidth: 1, paddingVertical: Spacing.three, gap: Spacing.two },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });
