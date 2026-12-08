@@ -40,6 +40,8 @@ export function UploadSection({ token }: { token: string | null }) {
       return;
     }
     setError(null);
+    // The previous summary belongs to the previous file: hide it while this one uploads.
+    setResult(null);
     setBusy(true);
     try {
       setResult(await uploadTrainingFile(asset, token));

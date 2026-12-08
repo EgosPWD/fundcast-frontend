@@ -99,6 +99,26 @@ describe('upload training CSV', () => {
     expect(screen.getByText(/ya está en la base/)).toBeTruthy();
   });
 
+  it('hides the previous summary while the next file uploads', async () => {
+    pickMock.mockResolvedValue(pickResult({}));
+    const first = { id: 1, filename: 'batch_1.csv', rows: 200, rows_inserted: 120,
+      rows_duplicated: 30, rows_rejected: 50, status: 'loaded' };
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce(reply(200, first))
+      .mockReturnValueOnce(new Promise(() => {}));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    await render(<TrainingScreen />);
+
+    await fireEvent.press(uploadButton());
+    expect(await screen.findByText(/Se enviaron 200 filas/)).toBeTruthy();
+
+    await fireEvent.press(uploadButton());
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Se enviaron 200 filas/)).toBeNull();
+  });
+
   it('rejects a file without the .csv extension without calling the API', async () => {
     pickMock.mockResolvedValue(pickResult({ name: 'data.xlsx' }));
     const fetchMock = mockFetch(200, {});
