@@ -61,7 +61,13 @@ export function ValidateRow({ item: initial }: { item: PredictionItem }) {
         onChangeText={setAmount}
       />
       {error ? <Notice tone="error" message={error} /> : null}
-      <Button label="Guardar valor real" variant="secondary" busy={busy} onPress={() => void save()} />
+      <Button
+        label="Guardar valor real"
+        accessibilityLabel={`Guardar valor real de la predicción ${item.id}`}
+        variant="secondary"
+        busy={busy}
+        onPress={() => void save()}
+      />
     </View>
   );
 }

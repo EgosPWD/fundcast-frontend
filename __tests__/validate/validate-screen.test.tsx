@@ -51,7 +51,7 @@ function respond(body: unknown, status = 200) {
 }
 
 const amountInput = () => screen.getByLabelText('Monto real (USD) de la predicción 104');
-const saveButton = () => screen.getByRole('button', { name: 'Guardar valor real' });
+const saveButton = () => screen.getByRole('button', { name: 'Guardar valor real de la predicción 104' });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -88,7 +88,7 @@ it('sends the real amount with PATCH and shows it next to the AI result', async 
   expect(screen.getByText('Resultado de la IA: US$ 2,000,000')).toBeTruthy();
 });
 
-it.each(['', 'abc', '0', '-5'])('rejects %p without calling the API', async (raw) => {
+it.each(['', 'abc', '0', '-5', '0x10', '1e6', '1.250.000', '12,50'])('rejects %p without calling the API', async (raw) => {
   fetchMock.mockResolvedValueOnce(respond(page([item()])));
   await render(<ValidateScreen />);
 
@@ -125,4 +125,32 @@ it('explains the empty state', async () => {
   await render(<ValidateScreen />);
 
   expect(await screen.findByText('Todavía no hay predicciones para validar.')).toBeTruthy();
+});
+
+it.each([
+  ['1,250,000', 1250000],
+  ['1250000', 1250000],
+  ['1250000.50', 1250000.5],
+  [' 900,000 ', 900000],
+])('reads %p as %p and sends it', async (raw, expected) => {
+  fetchMock
+    .mockResolvedValueOnce(respond(page([item()])))
+    .mockResolvedValueOnce(respond(item({ actual_amount_usd: expected })));
+  await render(<ValidateScreen />);
+
+  await fireEvent.changeText(await screen.findByLabelText('Monto real (USD) de la predicción 104'), raw);
+  await fireEvent.press(saveButton());
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+  expect(JSON.parse(init.body as string)).toEqual({ actual_amount_usd: expected });
+});
+
+it('names each save button after its prediction', async () => {
+  fetchMock.mockResolvedValueOnce(respond(page([item(), item({ id: 105 })])));
+  await render(<ValidateScreen />);
+
+  expect(await screen.findByRole('button', { name: 'Guardar valor real de la predicción 104' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Guardar valor real de la predicción 105' })).toBeTruthy();
+  expect(screen.getAllByText('Guardar valor real')).toHaveLength(2);
 });
