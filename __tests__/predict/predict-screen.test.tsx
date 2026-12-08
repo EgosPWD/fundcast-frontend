@@ -413,3 +413,16 @@ describe('first start, before any model exists', () => {
     expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
   });
 });
+
+it('clears the round date when the round year changes to another year', async () => {
+  mockApi();
+  await render(<PredictScreen />);
+  await pick('Año de la ronda', '2025', '2025');
+  await fireEvent.changeText(screen.getByLabelText('Fecha de la ronda'), '2025-03-14');
+
+  await pick('Año de la ronda', '2025', '2025');
+  expect(screen.getByLabelText('Fecha de la ronda').props.value).toBe('2025-03-14');
+
+  await pick('Año de la ronda', '2022', '2022');
+  expect(screen.getByLabelText('Fecha de la ronda').props.value).toBe('');
+});

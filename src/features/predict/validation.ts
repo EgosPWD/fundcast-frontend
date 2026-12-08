@@ -145,3 +145,8 @@ export function validatePredictForm(values: PredictFormValues): ValidationResult
     throw e;
   }
 }
+
+/** First and last day of the round year (AAAA-MM-DD), the range the round date must fall in. */
+export function roundDateBounds(year: string): { min: string; max: string } | null {
+  return /^\d{4}$/.test(year) ? { min: `${year}-01-01`, max: `${year}-12-31` } : null;
+}

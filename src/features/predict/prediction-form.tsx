@@ -19,6 +19,7 @@ import { fetchOptions, requestPrediction } from './api';
 import { NoModelCard } from './no-model-card';
 import { OptionPicker } from './option-picker';
 import { ResultCard } from './result-card';
+import { RoundDateField } from './round-date-field';
 import { defaultPredictForm, fieldLabels, type PredictField, validatePredictForm } from './validation';
 
 type OptionsState =
@@ -85,6 +86,8 @@ export function PredictionForm() {
       // Dependent fields: a city belongs to its country; a founding year cannot follow the round year.
       if (field === 'country' && text !== current.country) next.city = '';
       if (field === 'year' && next.founded_year && Number(next.founded_year) > Number(text)) next.founded_year = '';
+      // The round date must be in the round year: a date from another year is cleared.
+      if (field === 'year' && next.announced_date && !next.announced_date.startsWith(`${text}-`)) next.announced_date = '';
       return next;
     });
     // The shown estimate belongs to the previous inputs: hide it as soon as they change.
@@ -117,7 +120,7 @@ export function PredictionForm() {
         label={fieldLabels[field]}
         required={required}
         helper={helper}
-        autoCapitalize={field === 'company_domain' || field === 'announced_date' ? 'none' : 'sentences'}
+        autoCapitalize={field === 'company_domain' ? 'none' : 'sentences'}
         keyboardType={keyboard}
         value={values[field]}
         onChangeText={(text) => update(field, text)}
@@ -179,7 +182,13 @@ export function PredictionForm() {
 
         <Section index="1" title="La ronda" description="Datos básicos de la ronda que quieres estimar.">
           {picker('year', ROUND_YEARS, { required: true })}
-          {textField('announced_date', 'numbers-and-punctuation', 'Formato AAAA-MM-DD, del mismo año de la ronda.', true)}
+          <RoundDateField
+            label={fieldLabels.announced_date}
+            year={values.year}
+            value={values.announced_date}
+            onChange={(text) => update('announced_date', text)}
+            required
+          />
           {picker('founded_year', foundedYears(values.year), { required: true })}
           {picker('stage', options.stages, { required: true })}
           {picker('sector', options.sectors, { required: true })}
