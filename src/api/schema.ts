@@ -69,7 +69,8 @@ export interface paths {
         put?: never;
         /**
          * Predict
-         * @description Estimate the round amount in USD and store it in the caller's history.
+         * @description Estimate the round amount in USD and store it as a new row of `funding_rounds`
+         *     (AI result filled, real result empty until someone validates it).
          */
         post: operations["predict_predict_post"];
         delete?: never;
@@ -96,6 +97,27 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/predictions/{prediction_id}/actual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Fill Actual Amount
+         * @description Store the real amount of a prediction, entered by hand. A `user` fills only their own
+         *     predictions, an `admin` any. From then on the row is used to retrain.
+         */
+        patch: operations["fill_actual_amount_predictions__prediction_id__actual_patch"];
         trace?: never;
     };
     "/options": {
@@ -187,6 +209,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActualAmountRequest */
+        ActualAmountRequest: {
+            /**
+             * Actual Amount Usd
+             * @description Real round amount in USD, greater than 0
+             * @example 1750000
+             */
+            actual_amount_usd: number;
+        };
         /** Body_upload_training_file_training_files_post */
         Body_upload_training_file_training_files_post: {
             /**
@@ -291,7 +322,9 @@ export interface components {
          * PredictRequest
          * @description What the client sends; the API derives the 14 model columns from it.
          *
-         *     Unknown fields (for example `news_excerpt`) are ignored and never stored.
+         *     The prediction is stored as a new row of `funding_rounds`, so the round date and the
+         *     company are required. Unknown fields (for example `news_excerpt`) are ignored and
+         *     never stored.
          */
         PredictRequest: {
             /**
@@ -299,6 +332,13 @@ export interface components {
              * @example 2025
              */
             year: number;
+            /**
+             * Announced Date
+             * Format: date
+             * @description Round date; its year must equal `year`
+             * @example 2025-03-14
+             */
+            announced_date: string;
             /**
              * Founded Year
              * @example 2021
@@ -319,6 +359,12 @@ export interface components {
              * @example United States
              */
             country: string;
+            /**
+             * Company Domain
+             * @description Company web domain; it links the company history
+             * @example acme.io
+             */
+            company_domain: string;
             /**
              * City
              * @example New York
@@ -344,11 +390,6 @@ export interface components {
              * @example techcrunch.com
              */
             news_source?: string | null;
-            /**
-             * Company Domain
-             * @example acme.io
-             */
-            company_domain?: string | null;
             /**
              * Prev Rounds
              * @example 1
@@ -392,10 +433,20 @@ export interface components {
             /** Model Version Id */
             model_version_id: number;
             input: components["schemas"]["PredictRequest"];
-            /** Estimated Amount Usd */
+            /**
+             * Estimated Amount Usd
+             * @description AI result (`resultado_prediccion`)
+             */
             estimated_amount_usd: number;
             /** Estimated Log10 */
             estimated_log10: number;
+            /**
+             * Actual Amount Usd
+             * @description Real amount entered by a person (`resultado_real`); only validated predictions are used to retrain
+             */
+            actual_amount_usd?: number | null;
+            /** Validated At */
+            validated_at?: string | null;
             /** Created At */
             created_at?: string | null;
         };
@@ -691,6 +742,69 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    fill_actual_amount_predictions__prediction_id__actual_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id from POST /predict or GET /predictions */
+                prediction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualAmountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionItem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

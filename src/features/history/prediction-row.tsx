@@ -13,6 +13,7 @@ import { formatDateTime } from './format-date';
 /** Every field of the sent `PredictRequest`, in the form's order. */
 const INPUT_FIELDS: { key: keyof PredictRequest; label: string }[] = [
   { key: 'year', label: 'Año' },
+  { key: 'announced_date', label: 'Fecha de la ronda' },
   { key: 'founded_year', label: 'Año de fundación' },
   { key: 'stage', label: 'Etapa' },
   { key: 'sector', label: 'Sector' },
@@ -88,6 +89,10 @@ export function PredictionRow({ item, showUser }: { item: PredictionItem; showUs
           </ThemedText>
           <Field label="Monto estimado" value={formatUsd(item.estimated_amount_usd)} />
           <Field label="log10 del monto" value={item.estimated_log10.toFixed(2)} />
+          <Field
+            label="Resultado real"
+            value={item.actual_amount_usd == null ? 'Sin validar' : formatUsd(item.actual_amount_usd)}
+          />
         </View>
       ) : null}
     </View>

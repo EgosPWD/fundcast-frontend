@@ -24,7 +24,7 @@ export class ApiError extends Error {
 export type QueryValue = string | number | undefined;
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PATCH';
   token?: string | null;
   /** JSON body; mutually exclusive with `form`. */
   json?: unknown;
