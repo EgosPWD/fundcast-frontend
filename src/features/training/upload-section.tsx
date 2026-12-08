@@ -12,6 +12,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { ActionButton } from './action-button';
 import { uploadTrainingFile, validateCsvAsset } from './api';
 import { ErrorText, StatRow } from './stat-row';
+import { uploadSummary } from './upload-summary';
 
 const CSV_TYPES = ['text/csv', 'text/comma-separated-values', 'application/csv'];
 
@@ -54,7 +55,7 @@ export function UploadSection({ token }: { token: string | null }) {
     <Section
       index="1"
       title="Subir CSV"
-      description="Sube un CSV (máximo 20 MB) con las columnas del dataset. Sus filas se agregan a los datos de entrenamiento; reentrena el modelo para usarlas.">
+      description="Sube un CSV (máximo 20 MB) con las columnas del dataset. Cada fila se revisa: las nuevas se guardan en la base de datos, las duplicadas y las inválidas no. Reentrena el modelo para usar las nuevas.">
       <ActionButton
         label="Seleccionar y subir CSV"
         busy={busy}
@@ -64,13 +65,15 @@ export function UploadSection({ token }: { token: string | null }) {
       {result ? (
         <ThemedView type="backgroundElement" style={styles.result}>
           <ThemedText type="smallBold">{result.filename}</ThemedText>
-          <StatRow label="Filas en el archivo" value={String(result.rows)} />
-          <StatRow label="Filas insertadas" value={String(result.rows_inserted)} />
-          <StatRow label="Filas rechazadas" value={String(result.rows_rejected)} />
+          <ThemedText>{uploadSummary(result)}</ThemedText>
+          <StatRow label="Filas enviadas" value={String(result.rows)} />
+          <StatRow label="Filas cargadas" value={String(result.rows_inserted)} />
+          <StatRow label="Filas duplicadas" value={String(result.rows_duplicated)} />
+          <StatRow label="Filas inválidas" value={String(result.rows_rejected)} />
           <ThemedText type="small" themeColor="textSecondary">
-            Las filas con un round_id que ya existe se ignoran, así que al volver a subir el mismo
-            archivo las insertadas pueden ser 0. Se rechazan las filas sin founded_year, con edad de
-            la empresa negativa o con company_domain, stage o amount_status vacíos.
+            Una fila es duplicada si su round_id o su contenido ya está en la base o se repite en el
+            archivo. Es inválida si le falta un dato obligatorio o tiene un valor que no se puede leer
+            (fecha, número, año de fundación posterior al año de la ronda).
           </ThemedText>
         </ThemedView>
       ) : null}

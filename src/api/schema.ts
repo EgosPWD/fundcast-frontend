@@ -152,7 +152,9 @@ export interface paths {
         put?: never;
         /**
          * Upload Training File
-         * @description Validate a CSV and insert its rows into funding_rounds.
+         * @description Validate a CSV row by row and insert only its new, valid rows into funding_rounds.
+         *
+         *     The response counts the rows sent, inserted, duplicated and rejected (invalid).
          */
         post: operations["upload_training_file_training_files_post"];
         delete?: never;
@@ -189,6 +191,7 @@ export interface components {
         Body_upload_training_file_training_files_post: {
             /**
              * File
+             * Format: binary
              * @description CSV with the columns of AGENTS.md section 13
              */
             file: string;
@@ -438,17 +441,34 @@ export interface components {
              */
             token_type: string;
         };
-        /** TrainingFileResponse */
+        /**
+         * TrainingFileResponse
+         * @description Every row sent is counted once: rows = rows_inserted + rows_duplicated + rows_rejected.
+         */
         TrainingFileResponse: {
             /** Id */
             id: number;
             /** Filename */
             filename: string;
-            /** Rows */
+            /**
+             * Rows
+             * @description Rows sent in the file
+             */
             rows: number;
-            /** Rows Inserted */
+            /**
+             * Rows Inserted
+             * @description New, valid rows stored in funding_rounds
+             */
             rows_inserted: number;
-            /** Rows Rejected */
+            /**
+             * Rows Duplicated
+             * @description Valid rows not stored: already in funding_rounds or repeated in the file
+             */
+            rows_duplicated: number;
+            /**
+             * Rows Rejected
+             * @description Invalid rows, not stored
+             */
             rows_rejected: number;
             /** Status */
             status: string;

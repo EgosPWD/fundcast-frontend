@@ -314,7 +314,7 @@ it('explains a 503 as no active model', async () => {
   await fillRequired();
   await submit();
 
-  expect(await screen.findByText('No hay un modelo activo todavía.')).toBeTruthy();
+  expect(await screen.findByText('No hay un modelo activo todavía. Un administrador debe subir un CSV y reentrenar el modelo.')).toBeTruthy();
 });
 
 it('hides the previous result when the form changes or fails validation', async () => {

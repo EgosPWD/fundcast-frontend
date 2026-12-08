@@ -13,7 +13,7 @@ Backend: [fundcast-api](https://github.com/EgosPWD/fundcast-api).
 | Predecir | `/predict` | Formulario para estimar el monto de una ronda (pantalla inicial tras iniciar sesión) |
 | Historial | `/history` | Predicciones realizadas por el usuario |
 | Métricas | `/metrics` | Métricas del modelo activo |
-| Entrenamiento | `/training` | Carga de datos y reentrenamiento del modelo. **Solo administradores** |
+| Entrenamiento | `/training` | Carga de un CSV con el resumen de filas enviadas, cargadas, duplicadas e inválidas, y reentrenamiento del modelo. **Solo administradores** |
 
 La sesión se guarda en el llavero del sistema (`expo-secure-store`) en móvil y en `localStorage` en web.
 
