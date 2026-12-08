@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import type { View } from 'react-native';
 
-import { DropZoneFrame, type DropZoneProps } from './drop-zone';
+import { DropZoneFrame, type DropZoneProps } from './drop-zone-frame';
 
 /** Web: the dashed zone also accepts a CSV dragged from the file explorer. */
 export function DropZone({ onDropFile, children }: DropZoneProps) {
