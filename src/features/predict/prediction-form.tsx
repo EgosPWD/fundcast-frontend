@@ -26,7 +26,7 @@ type OptionsState =
 
 function errorMessage(e: unknown): string {
   if (!(e instanceof ApiError)) return 'Algo salió mal. Inténtalo de nuevo.';
-  if (e.status === 503) return 'No hay un modelo activo todavía.';
+  if (e.status === 503) return 'No hay un modelo activo todavía. Un administrador debe subir un CSV y reentrenar el modelo.';
   return e.detail;
 }
 

@@ -64,9 +64,10 @@ describe('upload training CSV', () => {
     const fetchMock = mockFetch(200, {
       id: 3,
       filename: 'batch_1.csv',
-      rows: 2023,
-      rows_inserted: 2000,
-      rows_rejected: 23,
+      rows: 200,
+      rows_inserted: 120,
+      rows_duplicated: 30,
+      rows_rejected: 50,
       status: 'loaded',
     });
     await render(<TrainingScreen />);
@@ -88,10 +89,34 @@ describe('upload training CSV', () => {
     });
     appendSpy.mockRestore();
 
-    expect(await screen.findByText('2023')).toBeTruthy();
-    expect(screen.getByText('2000')).toBeTruthy();
-    expect(screen.getByText('23')).toBeTruthy();
-    expect(screen.getByText(/round_id que ya existe/)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Se enviaron 200 filas. Se cargaron exitosamente 120 filas. 30 filas no fueron cargadas por duplicidad. 50 filas eran inválidas.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Filas duplicadas')).toBeTruthy();
+    expect(screen.getByText('30')).toBeTruthy();
+    expect(screen.getByText(/ya está en la base/)).toBeTruthy();
+  });
+
+  it('hides the previous summary while the next file uploads', async () => {
+    pickMock.mockResolvedValue(pickResult({}));
+    const first = { id: 1, filename: 'batch_1.csv', rows: 200, rows_inserted: 120,
+      rows_duplicated: 30, rows_rejected: 50, status: 'loaded' };
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce(reply(200, first))
+      .mockReturnValueOnce(new Promise(() => {}));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    await render(<TrainingScreen />);
+
+    await fireEvent.press(uploadButton());
+    expect(await screen.findByText(/Se enviaron 200 filas/)).toBeTruthy();
+
+    await fireEvent.press(uploadButton());
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Se enviaron 200 filas/)).toBeNull();
   });
 
   it('rejects a file without the .csv extension without calling the API', async () => {
