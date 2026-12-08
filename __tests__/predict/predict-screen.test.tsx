@@ -1,12 +1,33 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import PredictScreen from '@/app/(app)/predict';
 
-const mockSession = { token: 'jwt-token' };
+const mockSession = { token: 'jwt-token', isAdmin: false };
+const mockPush = jest.fn();
+const mockFocus: { current: (() => void) | null } = { current: null };
 
 jest.mock('@/auth/session', () => ({
   useSession: () => mockSession,
 }));
+
+// The screen reloads its options every time the tab gains focus; tests trigger focus by hand.
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useRouter: () => ({ push: mockPush }),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      useEffect(() => {
+        mockFocus.current = () => void effect();
+        return effect();
+      }, [effect]);
+    },
+  };
+});
+
+beforeEach(() => {
+  mockSession.isAdmin = false;
+  mockPush.mockClear();
+});
 
 const options = {
   sectors: ['AI', 'Fintech', 'Healthtech'],
@@ -333,4 +354,62 @@ it('hides the previous result when the form changes or fails validation', async 
   await fireEvent.changeText(screen.getByLabelText('Número de inversores'), 'x');
   await submit();
   expect(screen.queryByText('US$ 4.15 M')).toBeNull();
+});
+
+describe('first start, before any model exists', () => {
+  /** GET /options answers with each reply in turn (the last one repeats). */
+  function mockOptions(...replies: Reply[]) {
+    let call = 0;
+    globalThis.fetch = jest.fn(async () => {
+      const reply = replies[Math.min(call++, replies.length - 1)];
+      return { ok: reply.status < 300, status: reply.status, json: async () => reply.body };
+    }) as unknown as typeof fetch;
+  }
+  const noModel = { status: 503, body: { detail: 'No active model' } };
+
+  it('guides an admin through the first training and opens the Training tab', async () => {
+    mockSession.isAdmin = true;
+    mockOptions(noModel);
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+    expect(screen.getByText('1. En Entrenamiento, sube un CSV con rondas de financiación.')).toBeTruthy();
+    expect(screen.getByText('2. Pulsa Reentrenar para crear la primera versión del modelo.')).toBeTruthy();
+    expect(screen.getByText('3. Vuelve a Predecir: el formulario se carga solo.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ir a Entrenamiento' }));
+    expect(mockPush).toHaveBeenCalledWith('/training');
+  });
+
+  it('tells a user to wait for an administrator, with no link to Training', async () => {
+    mockOptions(noModel);
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+    expect(
+      screen.getByText('Un administrador debe subir un CSV y entrenar el modelo. Cuando esté listo, esta pantalla se cargará sola.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ir a Entrenamiento' })).toBeNull();
+  });
+
+  it('loads the form when the tab is focused again after the first training', async () => {
+    mockSession.isAdmin = true;
+    mockOptions(noModel, { status: 200, body: options });
+    await render(<PredictScreen />);
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+
+    await act(async () => mockFocus.current?.());
+
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
+    expect(screen.queryByText('Todavía no hay un modelo entrenado')).toBeNull();
+  });
+
+  it('keeps showing other errors with a retry button', async () => {
+    mockOptions({ status: 500, body: { detail: 'Database unavailable' } }, { status: 200, body: options });
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('Database unavailable')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
+  });
 });

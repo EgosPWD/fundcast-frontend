@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, type KeyboardTypeOptions } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -15,6 +16,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { fetchOptions, requestPrediction } from './api';
+import { NoModelCard } from './no-model-card';
 import { OptionPicker } from './option-picker';
 import { ResultCard } from './result-card';
 import { defaultPredictForm, fieldLabels, type PredictField, validatePredictForm } from './validation';
@@ -22,7 +24,7 @@ import { defaultPredictForm, fieldLabels, type PredictField, validatePredictForm
 type OptionsState =
   | { status: 'loading' }
   | { status: 'ready'; options: OptionsResponse }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; noModel: boolean };
 
 function errorMessage(e: unknown): string {
   if (!(e instanceof ApiError)) return 'Algo salió mal. Inténtalo de nuevo.';
@@ -41,7 +43,8 @@ function foundedYears(roundYear: string): string[] {
 
 export function PredictionForm() {
   const theme = useTheme();
-  const { token } = useSession();
+  const { token, isAdmin } = useSession();
+  const router = useRouter();
   const [optionsState, setOptionsState] = useState<OptionsState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
   const [values, setValues] = useState(defaultPredictForm);
@@ -49,19 +52,27 @@ export function PredictionForm() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PredictResponse | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchOptions(token)
-      .then((options) => {
-        if (!cancelled) setOptionsState({ status: 'ready', options });
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setOptionsState({ status: 'error', message: errorMessage(e) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token, reloadKey]);
+  // Reload on every focus: after the first training (or a retrain) the Predict tab picks up
+  // the new model without a manual retry. useFocusEffect needs a stable callback.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      fetchOptions(token)
+        .then((options) => {
+          if (!cancelled) setOptionsState({ status: 'ready', options });
+        })
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          const noModel = e instanceof ApiError && e.status === 503;
+          setOptionsState({ status: 'error', message: errorMessage(e), noModel });
+        });
+      return () => {
+        cancelled = true;
+      };
+      // reloadKey is the Reintentar trigger: a new key makes a new callback, which refetches.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, reloadKey]),
+  );
 
   function retryOptions() {
     setOptionsState({ status: 'loading' });
@@ -118,6 +129,13 @@ export function PredictionForm() {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator accessibilityLabel="Cargando opciones" color={theme.accent} />
+      </ThemedView>
+    );
+  }
+  if (optionsState.status === 'error' && optionsState.noModel) {
+    return (
+      <ThemedView style={styles.centered}>
+        <NoModelCard isAdmin={isAdmin} onGoToTraining={() => router.push('/training')} />
       </ThemedView>
     );
   }
