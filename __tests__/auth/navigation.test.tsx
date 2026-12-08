@@ -130,7 +130,7 @@ it('shows the "Fundcast / <screen>" breadcrumb in the app header so the page tit
 
   await waitFor(() => expect(screen).toHavePathname('/metrics'));
   expect(screen.getByText('Fundcast / Métricas')).toBeTruthy();
-  expect(screen.getAllByRole('header', { name: 'Métricas' })).toHaveLength(1);
+  expect(screen.getAllByRole('header', { name: 'Métricas del modelo' })).toHaveLength(1);
 });
 
 describe('model badge', () => {
