@@ -6,8 +6,8 @@ import { Icon } from '@/components/icon';
 import { KeyValueList } from '@/components/key-value-list';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { formatCount, formatMetric } from '@/features/metrics/format';
 import { useTheme } from '@/hooks/use-theme';
-import { formatMetric } from '@/features/metrics/format';
 
 const PROGRESS_STEPS = ['Preparar datos', 'Entrenar', 'Evaluar', 'Decidir activación'];
 
@@ -25,8 +25,8 @@ export function ModelStatusCard({ active }: { active: ModelVersionResponse | nul
               label: 'Datos',
               value: active.training_file_id == null ? '—' : `Archivo #${active.training_file_id}`,
             },
-            { label: 'Entrenamiento', value: `${active.n_train} filas` },
-            { label: 'Prueba', value: `${active.n_test} filas` },
+            { label: 'Entrenamiento', value: `${formatCount(active.n_train)} filas` },
+            { label: 'Prueba', value: `${formatCount(active.n_test)} filas` },
           ]}
         />
       ) : (

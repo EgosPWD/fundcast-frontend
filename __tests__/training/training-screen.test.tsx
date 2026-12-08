@@ -355,8 +355,8 @@ describe('Estado del modelo', () => {
     expect(screen.getByText('0,349')).toBeTruthy();
     expect(screen.getByText('0,619')).toBeTruthy();
     expect(screen.getByText('Archivo #2')).toBeTruthy();
-    expect(screen.getByText('12759 filas')).toBeTruthy();
-    expect(screen.getByText('3190 filas')).toBeTruthy();
+    expect(screen.getByText('12.759 filas')).toBeTruthy();
+    expect(screen.getByText('3.190 filas')).toBeTruthy();
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/metrics$/);
   });
 
