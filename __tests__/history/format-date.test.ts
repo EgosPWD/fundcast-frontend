@@ -1,4 +1,4 @@
-import { formatDateTime } from '@/features/history/format-date';
+import { formatDate, formatDateTime } from '@/features/history/format-date';
 
 it('formats a timestamp as local day/month/year and 24h time', () => {
   // Built from local components, so the expectation holds in any time zone.
@@ -11,4 +11,15 @@ it('shows a dash when the timestamp is missing or invalid', () => {
   expect(formatDateTime(null)).toBe('—');
   expect(formatDateTime(undefined)).toBe('—');
   expect(formatDateTime('not a date')).toBe('—');
+});
+
+describe('formatDate', () => {
+  it('formats an ISO calendar date as DD/MM/AAAA without timezone shifts', () => {
+    expect(formatDate('2026-02-10')).toBe('10/02/2026');
+  });
+
+  it('returns a dash for missing or malformed values', () => {
+    expect(formatDate(null)).toBe('—');
+    expect(formatDate('nope')).toBe('—');
+  });
 });
