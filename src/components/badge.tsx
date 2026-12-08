@@ -20,7 +20,7 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
         : { backgroundColor: 'transparent', borderColor: theme.border, color: theme.text };
   return (
     <View style={[styles.badge, { backgroundColor: palette.backgroundColor, borderColor: palette.borderColor }]}>
-      <ThemedText type="small" style={[styles.text, { color: palette.color }]}>
+      <ThemedText type="small" numberOfLines={1} style={[styles.text, { color: palette.color }]}>
         {label}
       </ThemedText>
     </View>

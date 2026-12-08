@@ -3,7 +3,6 @@ import { ActivityIndicator, ScrollView, StyleSheet, View, useWindowDimensions } 
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { WIDE_BREAKPOINT } from '@/components/app-shell';
-import { Icon } from '@/components/icon';
 import { InfoBanner } from '@/components/info-banner';
 import { Notice } from '@/components/notice';
 import { PageTitle } from '@/components/page-title';
@@ -41,10 +40,7 @@ export function MetricsScreen() {
           actions={
             <>
               {active ? <Badge label={`Modelo v${active.version}`} tone="accent" /> : null}
-              <View style={styles.refresh}>
-                <Icon name="refresh" color="text" />
-                <Button label="Actualizar" variant="secondary" disabled={loading} onPress={reload} />
-              </View>
+              <Button label="Actualizar" variant="secondary" icon="refresh" disabled={loading} onPress={reload} />
             </>
           }
         />
@@ -93,5 +89,4 @@ const styles = StyleSheet.create({
   rowWide: { flexDirection: 'row', alignItems: 'stretch' },
   twoThirds: { flex: 2 },
   oneThird: { flex: 1 },
-  refresh: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
 });

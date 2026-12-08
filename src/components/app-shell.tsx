@@ -166,5 +166,5 @@ const styles = StyleSheet.create({
   modelText: { fontWeight: 600 },
   role: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, minHeight: TouchTarget },
   signOut: { paddingHorizontal: Spacing.three, minHeight: TouchTarget, justifyContent: 'center' },
-  signOutRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  signOutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: Spacing.three },
 });

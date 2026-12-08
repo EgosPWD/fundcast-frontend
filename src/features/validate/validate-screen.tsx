@@ -4,7 +4,6 @@ import { ActivityIndicator, ScrollView, StyleSheet, View, useWindowDimensions } 
 import type { PredictionItem } from '@/api/types';
 import { WIDE_BREAKPOINT } from '@/components/app-shell';
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
 import { InfoBanner } from '@/components/info-banner';
 import { Notice } from '@/components/notice';
 import { PageTitle } from '@/components/page-title';
@@ -67,10 +66,14 @@ export function ValidateScreen() {
           title="Validar predicciones"
           subtitle="Registra el monto real para comparar la estimación."
           actions={
-            <View style={styles.refresh}>
-              <Icon name="refresh" color="text" />
-              <Button label="Actualizar" variant="secondary" fullWidth={false} disabled={history.loading} onPress={history.refresh} />
-            </View>
+            <Button
+              label="Actualizar"
+              variant="secondary"
+              icon="refresh"
+              fullWidth={false}
+              disabled={history.loading}
+              onPress={history.refresh}
+            />
           }
         />
         <InfoBanner message="El monto real es opcional. El modelo se reentrena solo con montos reales, nunca con estimaciones de la IA." />
@@ -123,7 +126,6 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth * 1.6,
     alignSelf: 'center',
   },
-  refresh: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   wideLayout: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   table: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   tableWide: { flex: 1 },

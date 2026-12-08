@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { Badge } from '@/components/badge';
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { InfoBanner } from '@/components/info-banner';
@@ -81,5 +82,23 @@ describe('Icon', () => {
     await render(<Icon name="predict" testID="icon" />);
     expect(screen.queryByTestId('icon')).toBeNull();
     expect(screen.getByTestId('icon', { includeHiddenElements: true })).toBeTruthy();
+  });
+});
+
+describe('Button with an icon', () => {
+  it('draws the icon inside the button and keeps the label as its name', async () => {
+    await render(<Button label="Actualizar" variant="secondary" icon="refresh" onPress={jest.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Actualizar' });
+    expect(button).toBeTruthy();
+    expect(screen.getByTestId('button-icon-refresh', { includeHiddenElements: true })).toBeTruthy();
+  });
+});
+
+describe('Badge on one line', () => {
+  it('never wraps its label', async () => {
+    await render(<Badge label="Pre-Series A" />);
+
+    expect(screen.getByText('Pre-Series A').props.numberOfLines).toBe(1);
   });
 });
