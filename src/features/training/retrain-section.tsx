@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import type { RetrainResponse } from '@/api/types';
-import { Section } from '@/components/section';
+import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -33,7 +34,16 @@ function ActivationBadge({ activated }: { activated: boolean }) {
   );
 }
 
-export function RetrainSection({ token }: { token: string | null }) {
+interface RetrainSectionProps {
+  token: string | null;
+  /** Reports the in-flight state so the screen can show it in the "Progreso" card. */
+  onBusyChange?: (busy: boolean) => void;
+  /** Called after a retrain answered successfully (activated or not). */
+  onRetrained?: () => void;
+}
+
+export function RetrainSection({ token, onBusyChange, onRetrained }: RetrainSectionProps) {
+  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RetrainResponse | null>(null);
@@ -41,22 +51,42 @@ export function RetrainSection({ token }: { token: string | null }) {
   async function retrain() {
     setError(null);
     setBusy(true);
+    onBusyChange?.(true);
     try {
       setResult(await retrainModel(token));
+      onRetrained?.();
     } catch (e) {
       setResult(null);
       setError(retrainErrorMessage(e));
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 
   return (
-    <Section
-      index="2"
-      title="Reentrenar"
-      description="Entrena una versión nueva con todas las rondas cargadas (partición 80/20 nueva). La versión nueva se activa solo si MAE_log nuevo ≤ MAE_log activo + 0,01; si no, se guarda inactiva y la API sigue usando la versión activa. Puede tardar unos 20 segundos.">
-      <ActionButton label="Reentrenar modelo" busy={busy} onPress={() => void retrain()} />
+    <Card title="2. Reentrenar">
+      <ThemedText type="small" themeColor="textSecondary">
+        Se usan todas las rondas cargadas con una nueva partición 80/20.
+      </ThemedText>
+      <View style={styles.actionRow}>
+        <ActionButton label="Reentrenar modelo" busy={busy} onPress={() => void retrain()} />
+        <View style={styles.note}>
+          <Icon name="clock" color="textSecondary" />
+          <ThemedText type="small" themeColor="textSecondary">
+            Puede tardar unos 20 segundos
+          </ThemedText>
+        </View>
+      </View>
+      <View style={[styles.rule, { borderColor: theme.border, backgroundColor: theme.background }]}>
+        <View style={[styles.code, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="mono">MAE_log nuevo ≤ MAE_log activo + 0,01</ThemedText>
+        </View>
+        <ThemedText type="small" themeColor="textSecondary">
+          La versión nueva se activa solo si MAE_log nuevo ≤ MAE_log activo + 0,01. Si no cumple,
+          queda inactiva y la API mantiene la versión activa.
+        </ThemedText>
+      </View>
       {error ? <ErrorText message={error} /> : null}
       {result ? (
         <ThemedView type="backgroundElement" style={styles.result}>
@@ -76,11 +106,15 @@ export function RetrainSection({ token }: { token: string | null }) {
           ) : null}
         </ThemedView>
       ) : null}
-    </Section>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  actionRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
+  note: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  rule: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three, gap: Spacing.three },
+  code: { borderWidth: 1, borderRadius: Radius.sm, padding: Spacing.three },
   result: { borderRadius: Radius.md, padding: Spacing.three, gap: Spacing.two },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   badge: { borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half },
