@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: TouchTarget + 4,
     minWidth: TouchTarget,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     alignItems: 'center',

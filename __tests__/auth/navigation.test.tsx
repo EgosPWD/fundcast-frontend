@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import AppLayout from '@/app/(app)/_layout';
@@ -30,6 +31,40 @@ function makeSession(status: Session['status'], role: 'user' | 'admin' | null = 
     signOut: jest.fn(async () => undefined),
   };
 }
+
+const originalFetch = globalThis.fetch;
+const fetchMock = jest.fn();
+
+function optionsBody(version: number) {
+  return {
+    stages: ['Seed'],
+    sectors: ['Fintech'],
+    countries: ['Argentina'],
+    cities_by_country: {},
+    lead_investors: [],
+    news_sources: [],
+    model_version: version,
+  };
+}
+
+function mockOptions(status: number, body: unknown) {
+  fetchMock.mockResolvedValue({ ok: status < 400, status, json: async () => body });
+}
+
+function setWindowWidth(width: number) {
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 800, scale: 1, fontScale: 1 });
+}
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  mockOptions(503, { detail: 'No hay un modelo activo' });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  globalThis.fetch = originalFetch;
+});
 
 const routes = {
   _layout: RootLayout,
@@ -88,12 +123,86 @@ it('signs out from the app header', async () => {
   expect(mockSession.current.signOut).toHaveBeenCalledTimes(1);
 });
 
-it('shows the product name in the app header so the page title appears once', async () => {
+it('shows the "Fundcast / <screen>" breadcrumb in the app header so the page title appears once', async () => {
   mockSession.current = makeSession('signedIn', 'user');
 
   await renderRouter(routes, { initialUrl: '/metrics' });
 
   await waitFor(() => expect(screen).toHavePathname('/metrics'));
-  expect(screen.getByText('Fundcast')).toBeTruthy();
+  expect(screen.getByText('Fundcast / Métricas')).toBeTruthy();
   expect(screen.getAllByRole('header', { name: 'Métricas' })).toHaveLength(1);
+});
+
+describe('model badge', () => {
+  it('shows "Modelo v3" from /options', async () => {
+    mockOptions(200, optionsBody(3));
+    mockSession.current = makeSession('signedIn', 'user');
+
+    await renderRouter(routes, { initialUrl: '/predict' });
+
+    expect(await screen.findByText('Modelo v3')).toBeTruthy();
+  });
+
+  it('hides the badge when there is no active model (503)', async () => {
+    mockSession.current = makeSession('signedIn', 'user');
+
+    await renderRouter(routes, { initialUrl: '/predict' });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByText(/^Modelo v\d+$/)).toBeNull();
+  });
+});
+
+describe('wide layout sidebar', () => {
+  beforeEach(() => setWindowWidth(1200));
+
+  it('shows the brand, the role and the active model for a user, without Entrenamiento', async () => {
+    mockOptions(200, optionsBody(3));
+    mockSession.current = makeSession('signedIn', 'user');
+
+    await renderRouter(routes, { initialUrl: '/predict' });
+
+    expect(await screen.findByText('Modelo activo / v3')).toBeTruthy();
+    expect(screen.getByText('Fundcast')).toBeTruthy();
+    expect(screen.getByText('Usuario')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Predecir' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Métricas' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Entrenamiento' })).toBeNull();
+    expect(screen.getByText('Fundcast / Predecir')).toBeTruthy();
+  });
+
+  it('says there is no active model on 503', async () => {
+    mockSession.current = makeSession('signedIn', 'user');
+
+    await renderRouter(routes, { initialUrl: '/predict' });
+
+    expect(await screen.findByText('Sin modelo activo')).toBeTruthy();
+  });
+
+  it('shows Entrenamiento and the Administrador role to an admin', async () => {
+    mockSession.current = makeSession('signedIn', 'admin');
+
+    await renderRouter(routes, { initialUrl: '/predict' });
+
+    expect(await screen.findByRole('tab', { name: 'Entrenamiento' })).toBeTruthy();
+    expect(screen.getByText('Administrador')).toBeTruthy();
+  });
+
+  it('signs out from "Salir"', async () => {
+    mockSession.current = makeSession('signedIn', 'user');
+    await renderRouter(routes, { initialUrl: '/predict' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    expect(mockSession.current.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the current screen as selected', async () => {
+    mockSession.current = makeSession('signedIn', 'user');
+    await renderRouter(routes, { initialUrl: '/metrics' });
+
+    const tab = await screen.findByRole('tab', { name: 'Métricas' });
+    expect(tab).toBeSelected();
+    expect(screen.getByText('Fundcast / Métricas')).toBeTruthy();
+  });
 });
