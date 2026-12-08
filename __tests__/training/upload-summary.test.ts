@@ -17,3 +17,11 @@ describe('uploadSummary', () => {
     );
   });
 });
+
+it('counts a missing duplicated counter as 0 (backend without rows_duplicated)', () => {
+  const older = { rows: 10, rows_inserted: 8, rows_rejected: 2 } as Parameters<typeof uploadSummary>[0];
+
+  expect(uploadSummary(older)).toBe(
+    'Se enviaron 10 filas. Se cargaron exitosamente 8 filas. 0 filas no fueron cargadas por duplicidad. 2 filas eran inválidas.',
+  );
+});
