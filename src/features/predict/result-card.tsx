@@ -77,7 +77,7 @@ function warningMessage({ field, value }: CategoryWarning): string {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.four, gap: Spacing.two },
+  card: { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.four, gap: Spacing.two },
   details: { marginTop: Spacing.two, gap: Spacing.two },
   row: {
     flexDirection: 'row',

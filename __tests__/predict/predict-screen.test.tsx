@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import PredictScreen from '@/app/(app)/predict';
 
@@ -94,7 +94,13 @@ async function fillRequired(stage = 'Seed') {
   await fireEvent.changeText(screen.getByLabelText('Dominio de la empresa'), 'acme.io');
 }
 
-const submit = () => fireEvent.press(screen.getByRole('button', { name: 'Estimar monto' }));
+/** The optional fields live in two collapsed groups: open both before touching them. */
+async function openGroups() {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Ubicación e inversores' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Ronda anterior' }));
+}
+
+const submit = () => fireEvent.press(screen.getByRole('button', { name: 'Generar estimación' }));
 
 it('loads the options with the token and filters the picker as the user types', async () => {
   const fetchMock = mockApi();
@@ -119,6 +125,7 @@ it('sends the contract example with the Bearer token and shows the result card',
   await render(<PredictScreen />);
 
   await fillRequired();
+  await openGroups();
   await pick('Ciudad', 'new', 'New York');
   await fireEvent.changeText(screen.getByLabelText('Número de inversores'), '3');
   await pick('Inversor líder', 'y c', 'Y Combinator');
@@ -196,6 +203,7 @@ it('does not call the API when a client-side check fails', async () => {
 it('disables the city until a country is chosen, lists its cities and clears it when the country changes', async () => {
   mockApi();
   await render(<PredictScreen />);
+  await openGroups();
 
   const city = await screen.findByRole('button', { name: 'Ciudad' });
   expect(city.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
@@ -216,6 +224,7 @@ it('defaults investors and mentions to 1 and omits the previous amount while pre
   const fetchMock = mockApi();
   await render(<PredictScreen />);
   await fillRequired();
+  await openGroups();
 
   expect(screen.getByLabelText('Número de inversores').props.value).toBe('1');
   expect(screen.getByLabelText('Menciones en prensa').props.value).toBe('1');
@@ -238,6 +247,7 @@ it('accepts a free-text lead investor and sends null-equivalent (omitted) news s
   const fetchMock = mockApi();
   await render(<PredictScreen />);
   await fillRequired();
+  await openGroups();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Inversor líder' }));
   await fireEvent.changeText(screen.getByLabelText('Buscar: Inversor líder'), 'Nuevo Fondo');
@@ -257,6 +267,7 @@ it('accepts a free-text lead investor and sends null-equivalent (omitted) news s
 it('offers the existing investor, not free text, when the typed name differs only in case', async () => {
   mockApi();
   await render(<PredictScreen />);
+  await openGroups();
 
   await fireEvent.press(await screen.findByRole('button', { name: 'Inversor líder' }));
   await fireEvent.changeText(screen.getByLabelText('Buscar: Inversor líder'), 'y combinator');
@@ -270,6 +281,7 @@ it('renders the form with options from a backend without the new lists', async (
   mockApi(undefined, { sectors, stages, countries });
   await render(<PredictScreen />);
   await fillRequired();
+  await openGroups();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Inversor líder' }));
   expect(screen.getByLabelText('Buscar: Inversor líder')).toBeTruthy();
@@ -284,6 +296,7 @@ it('caps the rendered results of a very large list', async () => {
   }));
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   await render(<PredictScreen />);
+  await openGroups();
 
   await fireEvent.press(await screen.findByRole('button', { name: 'Inversor líder' }));
 
@@ -345,6 +358,7 @@ it('hides the previous result when the form changes or fails validation', async 
   mockApi();
   await render(<PredictScreen />);
   await fillRequired();
+  await openGroups();
   await submit();
   expect(await screen.findByText('US$ 4.15 M')).toBeTruthy();
 
@@ -461,4 +475,104 @@ it('clears the round date when the round year changes to another year', async ()
 
   await pick('Año de la ronda', '2022', '2022');
   expect(screen.getByLabelText('Fecha de la ronda').props.value).toBe('');
+});
+
+describe('redesigned screen', () => {
+  it('shows the new title, the stepper and no sample-data badge', async () => {
+    mockApi();
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('Estimar una ronda')).toBeTruthy();
+    expect(screen.getByText('Completa los datos de la empresa para obtener una estimación.')).toBeTruthy();
+    expect(screen.getByLabelText('Paso 1: Empresa, actual')).toBeTruthy();
+    expect(screen.getByText('Campos obligatorios marcados con *')).toBeTruthy();
+    expect(screen.queryByText('Datos de ejemplo')).toBeNull();
+    expect(screen.getByText('Tu estimación aparecerá aquí')).toBeTruthy();
+    expect(screen.getByText('Antes de estimar')).toBeTruthy();
+    expect(screen.getByText('Los campos opcionales aportan contexto adicional.')).toBeTruthy();
+  });
+
+  it('moves the active step to the first incomplete section', async () => {
+    mockApi();
+    await render(<PredictScreen />);
+    await fillRequired();
+
+    expect(screen.getByLabelText('Paso 3: Datos adicionales, actual')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Dominio de la empresa'), '');
+    expect(screen.getByLabelText('Paso 1: Empresa, actual')).toBeTruthy();
+  });
+
+  it('opens the collapsible groups and shows their fields', async () => {
+    mockApi();
+    await render(<PredictScreen />);
+
+    const location = await screen.findByRole('button', { name: 'Ubicación e inversores' });
+    expect(location.props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+    expect(screen.queryByLabelText('Número de inversores')).toBeNull();
+    expect(screen.queryByLabelText('Rondas anteriores')).toBeNull();
+
+    await fireEvent.press(location);
+    expect(screen.getByRole('button', { name: 'Ubicación e inversores' }).props.accessibilityState).toEqual(
+      expect.objectContaining({ expanded: true }),
+    );
+    expect(screen.getByLabelText('Número de inversores')).toBeTruthy();
+    expect(screen.getByLabelText('Menciones en prensa')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ciudad' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ronda anterior' }));
+    expect(screen.getByLabelText('Rondas anteriores')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ubicación e inversores' }));
+    expect(screen.queryByLabelText('Número de inversores')).toBeNull();
+  });
+
+  it('summarizes the typed domain, country, stage, year and the active model version', async () => {
+    mockApi();
+    await render(<PredictScreen />);
+    await screen.findByLabelText('Dominio de la empresa');
+
+    const summary = screen.getByLabelText('Resumen de la ronda');
+    expect(within(summary).getAllByText('—')).toHaveLength(4);
+    expect(within(summary).getByText('v3')).toBeTruthy();
+
+    await fillRequired();
+
+    expect(within(summary).getByText('acme.io')).toBeTruthy();
+    expect(within(summary).getByText('United States')).toBeTruthy();
+    expect(within(summary).getByText('Seed')).toBeTruthy();
+    expect(within(summary).getByText('2025')).toBeTruthy();
+    expect(within(summary).queryByText('—')).toBeNull();
+  });
+
+  it('Limpiar resets the form and hides the result', async () => {
+    mockApi();
+    await render(<PredictScreen />);
+    await fillRequired();
+    await openGroups();
+    await fireEvent.changeText(screen.getByLabelText('Número de inversores'), '7');
+    await submit();
+    expect(await screen.findByText('US$ 4.15 M')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Limpiar' }));
+
+    expect(screen.queryByText('US$ 4.15 M')).toBeNull();
+    expect(screen.getByText('Tu estimación aparecerá aquí')).toBeTruthy();
+    expect(screen.getByLabelText('Dominio de la empresa').props.value).toBe('');
+    expect(screen.getByLabelText('Fecha de la ronda').props.value).toBe('');
+    expect(screen.getByLabelText('Número de inversores').props.value).toBe('1');
+    expect(screen.getByRole('button', { name: 'Etapa' }).props.accessibilityHint).toBe('Sin elegir');
+  });
+
+  it('Limpiar also clears a validation error', async () => {
+    mockApi();
+    await render(<PredictScreen />);
+    await screen.findByLabelText('Dominio de la empresa');
+    await submit();
+    expect(await screen.findByText(/Completa el campo obligatorio/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Limpiar' }));
+
+    expect(screen.queryByText(/Completa el campo obligatorio/)).toBeNull();
+  });
 });
