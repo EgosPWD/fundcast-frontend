@@ -5,6 +5,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import AppLayout from '@/app/(app)/_layout';
 import AppIndex from '@/app/(app)/index';
 import History from '@/app/(app)/history';
+import Validate from '@/app/(app)/validate';
 import Metrics from '@/app/(app)/metrics';
 import Predict from '@/app/(app)/predict';
 import Training from '@/app/(app)/training';
@@ -74,6 +75,7 @@ const routes = {
   '(app)/index': AppIndex,
   '(app)/predict': Predict,
   '(app)/history': History,
+  '(app)/validate': Validate,
   '(app)/metrics': Metrics,
   '(app)/training': Training,
 };
@@ -131,6 +133,18 @@ it('shows the "Fundcast / <screen>" breadcrumb in the app header so the page tit
   await waitFor(() => expect(screen).toHavePathname('/metrics'));
   expect(screen.getByText('Fundcast / Métricas')).toBeTruthy();
   expect(screen.getAllByRole('header', { name: 'Métricas del modelo' })).toHaveLength(1);
+});
+
+it('draws the sidebar icons in the bottom tab bar on a narrow screen', async () => {
+  mockSession.current = makeSession('signedIn', 'admin');
+
+  await renderRouter(routes, { initialUrl: '/predict' });
+
+  await waitFor(() => expect(screen).toHavePathname('/predict'));
+  for (const name of ['predict', 'history', 'validate', 'metrics', 'training']) {
+    // React Navigation draws each icon twice (focused and unfocused) to cross-fade between them.
+    expect(screen.getAllByTestId(`tab-icon-${name}`, { includeHiddenElements: true }).length).toBeGreaterThan(0);
+  }
 });
 
 describe('model badge', () => {
