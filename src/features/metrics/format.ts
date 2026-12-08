@@ -13,21 +13,57 @@ export function checkCriteria(metrics: MetricsSchema): CriteriaResult {
   return { r2: metrics.r2 >= ACCEPTANCE.minR2, maeLog: metrics.mae_log <= ACCEPTANCE.maxMaeLog };
 }
 
-/** Log-scale metrics and R² with three decimals: 0.61532 -> "0.615". */
-export function formatMetric(value: number): string {
-  return value.toFixed(3);
+/** Spanish decimal comma: 0.615 -> "0,615". */
+function comma(text: string): string {
+  return text.replace('.', ',');
 }
 
-/** Row counts with thousands separators: 12758 -> "12,758". */
+/** Log-scale metrics and R² with three decimals and decimal comma: 0.61532 -> "0,615". */
+export function formatMetric(value: number): string {
+  return comma(value.toFixed(3));
+}
+
+/** Exact value shown in the criteria table: 0.61872 -> "0,6187". */
+export function formatCriterion(value: number): string {
+  return comma(value.toFixed(4));
+}
+
+/** A fixed threshold or axis label with two decimals: 0.55 -> "0,55". */
+export function formatThreshold(value: number): string {
+  return comma(value.toFixed(2));
+}
+
+/** The API sends mdape and coverage as fractions: 0.531 -> "53,1 %". */
+export function formatPercentEs(fraction: number): string {
+  return `${comma((fraction * 100).toFixed(1))} %`;
+}
+
+/** Row counts with thousands dots: 12758 -> "12.758". */
 export function formatCount(value: number): string {
   return Math.round(value)
     .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/** How many times the estimate deviates on average: MAE_log 0.350 -> "2.2". */
+/** How many times the estimate deviates on average: MAE_log 0.350 -> "2,2". */
 export function maeFactor(maeLog: number): string {
-  return (10 ** maeLog).toFixed(1);
+  return comma((10 ** maeLog).toFixed(1));
+}
+
+/** Position of a value on a bar from 0 to `max`, clamped to 0..1. */
+export function barFraction(value: number, max: number): number {
+  return Math.min(1, Math.max(0, value / max));
+}
+
+/** Banner text computed from the real criteria; never assumes they pass. */
+export function criteriaMessage(criteria: CriteriaResult): string {
+  const r2 = `R² (mínimo ${formatThreshold(ACCEPTANCE.minR2)})`;
+  const mae = `MAE_log (máximo ${formatThreshold(ACCEPTANCE.maxMaeLog)})`;
+  if (criteria.r2 && criteria.maeLog) {
+    return 'Cumple los criterios de aceptación. Esto no garantiza precisión en cada estimación.';
+  }
+  if (!criteria.r2 && !criteria.maeLog) return `No cumple los criterios de ${r2} y ${mae}.`;
+  return `No cumple el criterio de ${criteria.r2 ? mae : r2}.`;
 }
 
 function pad(value: number): string {
@@ -43,9 +79,9 @@ export function formatDateUtc(iso: string | null | undefined): string {
   return `${day} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`;
 }
 
-/** Which data the version was trained with: null means the original Kaggle CSV only. */
+/** Which upload the version was trained with; "—" when the API reports none. */
 export function trainingSource(trainingFileId: number | null | undefined): string {
-  return trainingFileId == null ? 'CSV original' : `Carga #${trainingFileId}`;
+  return trainingFileId == null ? '—' : `Archivo #${trainingFileId}`;
 }
 
 export function formatParam(value: unknown): string {
