@@ -42,6 +42,7 @@ export default function AppLayout() {
       <Tabs.Screen name="index" options={{ href: null }} />
       <Tabs.Screen name="predict" options={{ title: 'Predecir' }} />
       <Tabs.Screen name="history" options={{ title: 'Historial' }} />
+      <Tabs.Screen name="validate" options={{ title: 'Validar' }} />
       <Tabs.Screen name="metrics" options={{ title: 'Métricas' }} />
       <Tabs.Protected guard={isAdmin}>
         <Tabs.Screen name="training" options={{ title: 'Entrenamiento' }} />

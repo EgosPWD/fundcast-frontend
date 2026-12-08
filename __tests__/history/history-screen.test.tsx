@@ -20,6 +20,7 @@ function item(overrides: Partial<PredictionItem> = {}): PredictionItem {
     model_version_id: 5,
     input: {
       year: 2026,
+      announced_date: '2026-02-10',
       founded_year: 2018,
       stage: 'Series B',
       sector: 'Life Sciences',
@@ -35,6 +36,8 @@ function item(overrides: Partial<PredictionItem> = {}): PredictionItem {
     },
     estimated_amount_usd: 19814810.89,
     estimated_log10: 7.297,
+    actual_amount_usd: null,
+    validated_at: null,
     created_at: '2026-11-22T19:10:00Z',
     ...overrides,
   };
@@ -92,8 +95,20 @@ it('expands a row to show every sent input value and the full result', async () 
   expect(screen.getByText('2018')).toBeTruthy();
   // news_source, prev_rounds and prev_amount_usd are null.
   expect(screen.getAllByText('—')).toHaveLength(3);
+  expect(screen.getByText('2026-02-10')).toBeTruthy();
   expect(screen.getByText('US$ 19,814,811')).toBeTruthy();
   expect(screen.getByText('7.30')).toBeTruthy();
+  expect(screen.getByText('Sin validar')).toBeTruthy();
+});
+
+it('shows the real amount once someone validated the prediction', async () => {
+  fetchMock.mockResolvedValue(respond(page([item({ actual_amount_usd: 21000000 })], 1)));
+  await render(<HistoryScreen />);
+
+  await fireEvent.press(await screen.findByRole('button', { name: /Ver detalle de la predicción 104/ }));
+
+  expect(screen.getByText('Resultado real')).toBeTruthy();
+  expect(screen.getByText('US$ 21,000,000')).toBeTruthy();
 });
 
 it('moves to page 2 with "Siguiente" and disables it on the last page', async () => {

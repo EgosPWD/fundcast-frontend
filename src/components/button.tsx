@@ -12,10 +12,20 @@ interface ButtonProps {
   disabled?: boolean;
   /** Stretch to the container width (default for primary). */
   fullWidth?: boolean;
+  /** Screen-reader name when the visible label repeats on screen; defaults to `label`. */
+  accessibilityLabel?: string;
 }
 
 /** The single button of the app: emerald primary, outlined secondary. Ignores presses while busy. */
-export function Button({ label, onPress, variant = 'primary', busy = false, disabled = false, fullWidth }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  busy = false,
+  disabled = false,
+  fullWidth,
+  accessibilityLabel,
+}: ButtonProps) {
   const theme = useTheme();
   const inactive = busy || disabled;
   const primary = variant === 'primary';
@@ -23,7 +33,7 @@ export function Button({ label, onPress, variant = 'primary', busy = false, disa
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}
       onPress={onPress}

@@ -4,6 +4,7 @@ import type { PredictRequest } from '@/api/types';
 /** Raw text of every form field, keyed like the API body. */
 export interface PredictFormValues {
   year: string;
+  announced_date: string;
   founded_year: string;
   stage: string;
   sector: string;
@@ -22,6 +23,7 @@ export type PredictField = keyof PredictFormValues;
 
 export const emptyPredictForm: PredictFormValues = {
   year: '',
+  announced_date: '',
   founded_year: '',
   stage: '',
   sector: '',
@@ -42,6 +44,7 @@ export const defaultPredictForm: PredictFormValues = { ...emptyPredictForm, inve
 /** User-visible label of each field (also the input's accessibility label). */
 export const fieldLabels: Record<PredictField, string> = {
   year: 'Año de la ronda',
+  announced_date: 'Fecha de la ronda',
   founded_year: 'Año de fundación',
   stage: 'Etapa',
   sector: 'Sector',
@@ -56,9 +59,18 @@ export const fieldLabels: Record<PredictField, string> = {
   prev_amount_usd: 'Monto de la ronda anterior (USD)',
 };
 
-const REQUIRED = ['year', 'founded_year', 'stage', 'sector', 'country'] as const;
+// The prediction is stored as a full funding round, so its date and company are required.
+const REQUIRED = [
+  'year',
+  'announced_date',
+  'founded_year',
+  'stage',
+  'sector',
+  'country',
+  'company_domain',
+] as const;
 const COUNTS = ['investor_count', 'news_mentions', 'prev_rounds'] as const;
-const OPTIONAL_TEXT = ['city', 'lead_investor', 'news_source', 'company_domain'] as const;
+const OPTIONAL_TEXT = ['city', 'lead_investor', 'news_source'] as const;
 
 export type ValidationResult = { ok: true; body: PredictRequest } | { ok: false; error: string };
 
@@ -67,6 +79,16 @@ class FormError extends Error {}
 function parseInteger(field: PredictField, raw: string): number {
   if (!/^-?\d+$/.test(raw)) throw new FormError(`${fieldLabels[field]} debe ser un número entero.`);
   return Number(raw);
+}
+
+/** Accepts only a real calendar date written as YYYY-MM-DD and returns its year. */
+function parseRoundDate(raw: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
+  if (!match || !date || date.toISOString().slice(0, 10) !== raw) {
+    throw new FormError(`${fieldLabels.announced_date} debe ser una fecha válida con el formato AAAA-MM-DD.`);
+  }
+  return Number(match[1]);
 }
 
 function build(values: PredictFormValues): PredictRequest {
@@ -80,13 +102,18 @@ function build(values: PredictFormValues): PredictRequest {
   if (foundedYear > year) {
     throw new FormError('El año de fundación no puede ser posterior al año de la ronda.');
   }
+  if (parseRoundDate(text('announced_date')) !== year) {
+    throw new FormError('La fecha de la ronda debe ser del mismo año de la ronda.');
+  }
 
   const body: PredictRequest = {
     year,
+    announced_date: text('announced_date'),
     founded_year: foundedYear,
     stage: text('stage'),
     sector: text('sector'),
     country: text('country'),
+    company_domain: text('company_domain'),
   };
   for (const field of OPTIONAL_TEXT) {
     if (text(field)) body[field] = text(field);

@@ -20,6 +20,7 @@ const options = {
 
 const contractBody = {
   year: 2025,
+  announced_date: '2025-03-14',
   founded_year: 2021,
   stage: 'Seed',
   sector: 'Fintech',
@@ -68,6 +69,8 @@ async function fillRequired(stage = 'Seed') {
   await pick('Etapa', stage.slice(0, 3), stage);
   await pick('Sector', 'fin', 'Fintech');
   await pick('País', 'united', 'United States');
+  await fireEvent.changeText(screen.getByLabelText('Fecha de la ronda'), '2025-03-14');
+  await fireEvent.changeText(screen.getByLabelText('Dominio de la empresa'), 'acme.io');
 }
 
 const submit = () => fireEvent.press(screen.getByRole('button', { name: 'Estimar monto' }));
@@ -165,7 +168,7 @@ it('does not call the API when a client-side check fails', async () => {
   await pick('Año de la ronda', '2025', '2025');
   await submit();
 
-  expect(await screen.findByText('Completa el campo obligatorio: Año de fundación.')).toBeTruthy();
+  expect(await screen.findByText('Completa el campo obligatorio: Fecha de la ronda.')).toBeTruthy();
   expect(fetchMock.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false);
 });
 

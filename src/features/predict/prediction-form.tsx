@@ -99,13 +99,14 @@ export function PredictionForm() {
     }
   }
 
-  function textField(field: PredictField, keyboard?: KeyboardTypeOptions, helper?: string) {
+  function textField(field: PredictField, keyboard?: KeyboardTypeOptions, helper?: string, required = false) {
     return (
       <TextField
         key={field}
         label={fieldLabels[field]}
+        required={required}
         helper={helper}
-        autoCapitalize={field === 'company_domain' ? 'none' : 'sentences'}
+        autoCapitalize={field === 'company_domain' || field === 'announced_date' ? 'none' : 'sentences'}
         keyboardType={keyboard}
         value={values[field]}
         onChangeText={(text) => update(field, text)}
@@ -160,10 +161,17 @@ export function PredictionForm() {
 
         <Section index="1" title="La ronda" description="Datos básicos de la ronda que quieres estimar.">
           {picker('year', ROUND_YEARS, { required: true })}
+          {textField('announced_date', 'numbers-and-punctuation', 'Formato AAAA-MM-DD, del mismo año de la ronda.', true)}
           {picker('founded_year', foundedYears(values.year), { required: true })}
           {picker('stage', options.stages, { required: true })}
           {picker('sector', options.sectors, { required: true })}
           {picker('country', options.countries, { required: true })}
+          {textField(
+            'company_domain',
+            undefined,
+            'Si el dominio existe en los datos, se usa su historial en lugar de los campos manuales de la ronda anterior.',
+            true,
+          )}
         </Section>
 
         <Section
@@ -175,14 +183,9 @@ export function PredictionForm() {
           {picker('lead_investor', options.lead_investors ?? [], { allowFreeText: true, emptyLabel: 'Sin especificar' })}
         </Section>
 
-        <Section index="3" title="Prensa y empresa" description="Opcional. Señales de visibilidad de la empresa.">
+        <Section index="3" title="Prensa" description="Opcional. Señales de visibilidad de la empresa.">
           {textField('news_mentions', 'number-pad')}
           {picker('news_source', options.news_sources ?? [], { emptyLabel: 'Otra / no está en la lista' })}
-          {textField(
-            'company_domain',
-            undefined,
-            'Si el dominio existe en los datos, se usa su historial en lugar de los campos manuales de la ronda anterior.',
-          )}
         </Section>
 
         <Section index="4" title="Financiación previa" description="Opcional. Rondas que la empresa ya cerró.">
