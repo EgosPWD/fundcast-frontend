@@ -14,10 +14,12 @@ const ADMIN_STEPS = [
 interface NoModelCardProps {
   isAdmin: boolean;
   onGoToTraining: () => void;
+  /** Fetches the options again: the user may stay on the tab while an admin trains the model. */
+  onRetry: () => void;
 }
 
 /** First start: the database is empty, so there is no model to predict with yet. */
-export function NoModelCard({ isAdmin, onGoToTraining }: NoModelCardProps) {
+export function NoModelCard({ isAdmin, onGoToTraining, onRetry }: NoModelCardProps) {
   const theme = useTheme();
   return (
     <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
@@ -36,9 +38,10 @@ export function NoModelCard({ isAdmin, onGoToTraining }: NoModelCardProps) {
         </>
       ) : (
         <ThemedText themeColor="textSecondary">
-          Un administrador debe subir un CSV y entrenar el modelo. Cuando esté listo, esta pantalla se cargará sola.
+          Un administrador debe subir un CSV y entrenar el modelo. Cuando esté listo, vuelve a esta pestaña o pulsa Reintentar.
         </ThemedText>
       )}
+      <Button label="Reintentar" variant="secondary" onPress={onRetry} />
     </View>
   );
 }

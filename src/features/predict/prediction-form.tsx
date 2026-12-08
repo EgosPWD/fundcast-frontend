@@ -27,9 +27,17 @@ type OptionsState =
   | { status: 'ready'; options: OptionsResponse }
   | { status: 'error'; message: string; noModel: boolean };
 
+// Detail of the API's ModelNotAvailableError. A 503 from a proxy or a restarting API is an outage instead.
+const NO_MODEL_DETAIL = 'No active model version';
+
+function isNoModel(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 503 && e.detail === NO_MODEL_DETAIL;
+}
+
 function errorMessage(e: unknown): string {
   if (!(e instanceof ApiError)) return 'Algo salió mal. Inténtalo de nuevo.';
-  if (e.status === 503) return 'No hay un modelo activo todavía. Un administrador debe subir un CSV y reentrenar el modelo.';
+  if (isNoModel(e)) return 'No hay un modelo activo todavía. Un administrador debe subir un CSV y reentrenar el modelo.';
+  if (e.status === 503) return 'El servicio no está disponible. Inténtalo de nuevo en unos segundos.';
   return e.detail;
 }
 
@@ -64,8 +72,7 @@ export function PredictionForm() {
         })
         .catch((e: unknown) => {
           if (cancelled) return;
-          const noModel = e instanceof ApiError && e.status === 503;
-          setOptionsState({ status: 'error', message: errorMessage(e), noModel });
+          setOptionsState({ status: 'error', message: errorMessage(e), noModel: isNoModel(e) });
         });
       return () => {
         cancelled = true;
@@ -138,7 +145,7 @@ export function PredictionForm() {
   if (optionsState.status === 'error' && optionsState.noModel) {
     return (
       <ThemedView style={styles.centered}>
-        <NoModelCard isAdmin={isAdmin} onGoToTraining={() => router.push('/training')} />
+        <NoModelCard isAdmin={isAdmin} onGoToTraining={() => router.push('/training')} onRetry={retryOptions} />
       </ThemedView>
     );
   }

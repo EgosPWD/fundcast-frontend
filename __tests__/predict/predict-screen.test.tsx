@@ -332,7 +332,7 @@ it('shows the detail of a 422 from the API', async () => {
 });
 
 it('explains a 503 as no active model', async () => {
-  mockApi({ status: 503, body: { detail: 'No active model' } });
+  mockApi({ status: 503, body: { detail: 'No active model version' } });
   await render(<PredictScreen />);
 
   await fillRequired();
@@ -365,7 +365,8 @@ describe('first start, before any model exists', () => {
       return { ok: reply.status < 300, status: reply.status, json: async () => reply.body };
     }) as unknown as typeof fetch;
   }
-  const noModel = { status: 503, body: { detail: 'No active model' } };
+  // The exact detail of ModelNotAvailableError in the API.
+  const noModel = { status: 503, body: { detail: 'No active model version' } };
 
   it('guides an admin through the first training and opens the Training tab', async () => {
     mockSession.isAdmin = true;
@@ -387,7 +388,7 @@ describe('first start, before any model exists', () => {
 
     expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
     expect(
-      screen.getByText('Un administrador debe subir un CSV y entrenar el modelo. Cuando esté listo, esta pantalla se cargará sola.'),
+      screen.getByText('Un administrador debe subir un CSV y entrenar el modelo. Cuando esté listo, vuelve a esta pestaña o pulsa Reintentar.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ir a Entrenamiento' })).toBeNull();
   });
@@ -402,6 +403,29 @@ describe('first start, before any model exists', () => {
 
     expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
     expect(screen.queryByText('Todavía no hay un modelo entrenado')).toBeNull();
+  });
+
+  it('loads the form from Reintentar on the card, without leaving the tab', async () => {
+    mockOptions(noModel, { status: 200, body: options });
+    await render(<PredictScreen />);
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
+  });
+
+  it('treats a 503 without the no-model detail as an outage, with a retry button', async () => {
+    mockSession.isAdmin = true;
+    mockOptions({ status: 503, body: { detail: 'Service Unavailable' } }, { status: 200, body: options });
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('El servicio no está disponible. Inténtalo de nuevo en unos segundos.')).toBeTruthy();
+    expect(screen.queryByText('Todavía no hay un modelo entrenado')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ir a Entrenamiento' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
   });
 
   it('keeps showing other errors with a retry button', async () => {
