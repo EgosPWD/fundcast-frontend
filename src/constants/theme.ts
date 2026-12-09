@@ -76,7 +76,7 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const Radius = { sm: 6, md: 10 } as const;
+export const Radius = { sm: 6, md: 10, lg: 14, pill: 999 } as const;
 /** Minimum touch target (px). */
 export const TouchTarget = 44;
 

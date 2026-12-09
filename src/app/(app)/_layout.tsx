@@ -1,38 +1,45 @@
 import { Tabs } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
+
+import { AppHeader, Sidebar, WIDE_BREAKPOINT } from '@/components/app-shell';
 import { useSession } from '@/auth/session';
-import { ThemedText } from '@/components/themed-text';
-import { Spacing, TouchTarget } from '@/constants/theme';
+import { useActiveModel } from '@/hooks/use-active-model';
 import { useTheme } from '@/hooks/use-theme';
 
-function SignOutButton() {
-  const { signOut } = useSession();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Cerrar sesión"
-      onPress={() => void signOut()}
-      style={styles.signOut}>
-      <ThemedText type="link">Salir</ThemedText>
-    </Pressable>
-  );
+// Bottom tab bar on narrow screens: the same glyphs as the sidebar.
+function tabIcon(name: IconName) {
+  return function TabIcon({ focused }: { focused: boolean }) {
+    return <Icon name={name} color={focused ? 'accent' : 'textSecondary'} testID={`tab-icon-${name}`} />;
+  };
 }
 
 export default function AppLayout() {
-  const { isAdmin } = useSession();
+  const { isAdmin, signOut } = useSession();
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const { version } = useActiveModel();
+  const wide = width >= WIDE_BREAKPOINT;
+  const roleLabel = isAdmin ? 'Administrador' : 'Usuario';
+  const handleSignOut = () => void signOut();
   return (
     <Tabs
+      tabBar={
+        wide
+          ? (props) => <Sidebar {...props} version={version} roleLabel={roleLabel} onSignOut={handleSignOut} />
+          : undefined
+      }
       screenOptions={{
-        // Each screen renders its own PageHeader, so the app bar shows the product name
-        // instead of repeating the tab title.
-        headerTitle: 'Fundcast',
-        headerRight: () => <SignOutButton />,
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: theme.background, borderBottomWidth: 1, borderBottomColor: theme.border },
-        headerTitleStyle: { color: theme.text, fontWeight: '700', fontSize: 17 },
-        headerTintColor: theme.text,
+        // The shell header shows the "Fundcast / <screen>" breadcrumb; each screen renders its own title.
+        header: ({ options }) => (
+          <AppHeader
+            title={typeof options.title === 'string' ? options.title : ''}
+            version={version}
+            onSignOut={wide ? undefined : handleSignOut}
+          />
+        ),
+        tabBarPosition: wide ? 'left' : 'bottom',
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.textSecondary,
         tabBarLabelStyle: { fontWeight: '600', fontSize: 12 },
@@ -40,17 +47,13 @@ export default function AppLayout() {
         sceneStyle: { backgroundColor: theme.background },
       }}>
       <Tabs.Screen name="index" options={{ href: null }} />
-      <Tabs.Screen name="predict" options={{ title: 'Predecir' }} />
-      <Tabs.Screen name="history" options={{ title: 'Historial' }} />
-      <Tabs.Screen name="validate" options={{ title: 'Validar' }} />
-      <Tabs.Screen name="metrics" options={{ title: 'Métricas' }} />
+      <Tabs.Screen name="predict" options={{ title: 'Predecir', tabBarIcon: tabIcon('predict') }} />
+      <Tabs.Screen name="history" options={{ title: 'Historial', tabBarIcon: tabIcon('history') }} />
+      <Tabs.Screen name="validate" options={{ title: 'Validar', tabBarIcon: tabIcon('validate') }} />
+      <Tabs.Screen name="metrics" options={{ title: 'Métricas', tabBarIcon: tabIcon('metrics') }} />
       <Tabs.Protected guard={isAdmin}>
-        <Tabs.Screen name="training" options={{ title: 'Entrenamiento' }} />
+        <Tabs.Screen name="training" options={{ title: 'Entrenamiento', tabBarIcon: tabIcon('training') }} />
       </Tabs.Protected>
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  signOut: { paddingHorizontal: Spacing.three, minHeight: TouchTarget, justifyContent: 'center' },
-});

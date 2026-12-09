@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,6 +15,8 @@ interface ButtonProps {
   fullWidth?: boolean;
   /** Screen-reader name when the visible label repeats on screen; defaults to `label`. */
   accessibilityLabel?: string;
+  /** Decorative icon drawn before the label, inside the button. */
+  icon?: IconName;
 }
 
 /** The single button of the app: emerald primary, outlined secondary. Ignores presses while busy. */
@@ -25,6 +28,7 @@ export function Button({
   disabled = false,
   fullWidth,
   accessibilityLabel,
+  icon,
 }: ButtonProps) {
   const theme = useTheme();
   const inactive = busy || disabled;
@@ -48,9 +52,14 @@ export function Button({
       {busy ? (
         <ActivityIndicator color={primary ? theme.accentText : theme.text} />
       ) : (
-        <ThemedText type="smallBold" style={{ color: primary ? theme.accentText : theme.text }}>
-          {label}
-        </ThemedText>
+        <View style={styles.content}>
+          {icon ? (
+            <Icon name={icon} color={primary ? 'accentText' : 'text'} testID={`button-icon-${icon}`} />
+          ) : null}
+          <ThemedText type="smallBold" style={{ color: primary ? theme.accentText : theme.text }}>
+            {label}
+          </ThemedText>
+        </View>
       )}
     </Pressable>
   );
@@ -60,11 +69,12 @@ const styles = StyleSheet.create({
   button: {
     minHeight: TouchTarget + 4,
     minWidth: TouchTarget,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stretch: { alignSelf: 'stretch' },
+  content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });

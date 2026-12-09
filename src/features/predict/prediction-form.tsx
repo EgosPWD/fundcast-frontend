@@ -1,25 +1,28 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ActivityIndicator, ScrollView, StyleSheet, type KeyboardTypeOptions } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View, type KeyboardTypeOptions } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import type { OptionsResponse, PredictResponse } from '@/api/types';
 import { useSession } from '@/auth/session';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Field } from '@/components/field';
 import { Notice } from '@/components/notice';
-import { PageHeader } from '@/components/page-header';
-import { Section } from '@/components/section';
+import { PageTitle } from '@/components/page-title';
+import { Stepper } from '@/components/stepper';
+import { ThemedText } from '@/components/themed-text';
 import { TextField } from '@/components/text-field';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { fetchOptions, requestPrediction } from './api';
+import { CollapsibleGroup } from './collapsible-group';
 import { NoModelCard } from './no-model-card';
 import { OptionPicker } from './option-picker';
-import { ResultCard } from './result-card';
 import { RoundDateField } from './round-date-field';
+import { BeforeEstimateCard, ResultSlot, RoundSummaryCard } from './side-column';
 import { defaultPredictForm, fieldLabels, type PredictField, validatePredictForm } from './validation';
 
 type OptionsState =
@@ -41,6 +44,8 @@ function errorMessage(e: unknown): string {
   return e.detail;
 }
 
+/** Same breakpoint as the app shell: the side column sits beside the form from here up. */
+const WIDE_BREAKPOINT = 900;
 const ROUND_YEARS = Array.from({ length: 8 }, (_, i) => String(2019 + i));
 const FIRST_FOUNDED_YEAR = 2000;
 
@@ -54,6 +59,8 @@ export function PredictionForm() {
   const theme = useTheme();
   const { token, isAdmin } = useSession();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE_BREAKPOINT;
   const [optionsState, setOptionsState] = useState<OptionsState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
   const [values, setValues] = useState(defaultPredictForm);
@@ -104,6 +111,12 @@ export function PredictionForm() {
       return next;
     });
     // The shown estimate belongs to the previous inputs: hide it as soon as they change.
+    setResult(null);
+  }
+
+  function reset() {
+    setValues(defaultPredictForm);
+    setError(null);
     setResult(null);
   }
 
@@ -185,66 +198,128 @@ export function PredictionForm() {
       />
     </Field>
   );
-  return (
-    <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <ThemedView style={styles.card}>
-        <PageHeader
-          title="Predecir"
-          subtitle="Completa los datos de la ronda. Los campos marcados con * son obligatorios."
-        />
+  const activeStep = values.company_domain.trim() && values.country && values.sector && values.founded_year
+    ? values.year && values.announced_date && values.stage
+      ? 2
+      : 1
+    : 0;
+  const cell = (node: React.ReactNode) => <View style={styles.cell}>{node}</View>;
 
-        <Section index="1" title="La ronda" description="Datos básicos de la ronda que quieres estimar.">
-          {picker('year', ROUND_YEARS, { required: true })}
-          <RoundDateField
-            label={fieldLabels.announced_date}
-            year={values.year}
-            value={values.announced_date}
-            onChange={(text) => update('announced_date', text)}
-            required
-          />
-          {picker('founded_year', foundedYears(values.year), { required: true })}
-          {picker('stage', options.stages, { required: true })}
-          {picker('sector', options.sectors, { required: true })}
-          {picker('country', options.countries, { required: true })}
-          {textField(
-            'company_domain',
-            undefined,
-            'Si el dominio existe en los datos, se usa su historial en lugar de los campos manuales de la ronda anterior.',
-            true,
+  const formCard = (
+    <Card
+      style={wide ? styles.mainColumn : undefined}
+      right={
+        <ThemedText type="small" themeColor="textSecondary">
+          Campos obligatorios marcados con *
+        </ThemedText>
+      }>
+      <FormSection title="1. Empresa">
+        {textField(
+          'company_domain',
+          undefined,
+          'Si el dominio existe en los datos, se usa su historial en lugar de los campos manuales de la ronda anterior.',
+          true,
+        )}
+        <View style={styles.row}>
+          {cell(picker('country', options.countries, { required: true }))}
+          {cell(picker('sector', options.sectors, { required: true }))}
+        </View>
+        <View style={styles.row}>{cell(picker('founded_year', foundedYears(values.year), { required: true }))}</View>
+      </FormSection>
+
+      <FormSection title="2. Ronda">
+        <View style={styles.row}>
+          {cell(picker('year', ROUND_YEARS, { required: true }))}
+          {cell(
+            <RoundDateField
+              label={fieldLabels.announced_date}
+              year={values.year}
+              value={values.announced_date}
+              onChange={(text) => update('announced_date', text)}
+              required
+            />,
           )}
-        </Section>
+        </View>
+        {picker('stage', options.stages, { required: true })}
+      </FormSection>
 
-        <Section
-          index="2"
-          title="Ubicación e inversores"
-          description="Opcional. Cuanto más completo, más ajustada la estimación.">
+      <FormSection title="3. Datos adicionales">
+        <CollapsibleGroup title="Ubicación e inversores">
           {picker('city', cities, { disabled: !values.country, emptyLabel: 'Sin especificar' })}
           {textField('investor_count', 'number-pad')}
           {picker('lead_investor', options.lead_investors ?? [], { allowFreeText: true, emptyLabel: 'Sin especificar' })}
-        </Section>
-
-        <Section index="3" title="Prensa" description="Opcional. Señales de visibilidad de la empresa.">
           {textField('news_mentions', 'number-pad')}
           {picker('news_source', options.news_sources ?? [], { emptyLabel: 'Otra / no está en la lista' })}
-        </Section>
-
-        <Section index="4" title="Financiación previa" description="Opcional. Rondas que la empresa ya cerró.">
+        </CollapsibleGroup>
+        <CollapsibleGroup title="Ronda anterior">
           {textField('prev_rounds', 'number-pad')}
           {hasPreviousRounds ? textField('prev_amount_usd', 'decimal-pad') : null}
-        </Section>
+        </CollapsibleGroup>
+      </FormSection>
 
-        {error ? <Notice tone="error" message={error} /> : null}
-        <Button label="Estimar monto" busy={busy} onPress={() => void submit()} />
+      {error ? <Notice tone="error" message={error} /> : null}
+      <View style={[styles.footer, { borderTopColor: theme.border }]}>
+        {/* While a prediction is in flight its answer would land on the cleared form. */}
+        <Button label="Limpiar" variant="secondary" disabled={busy} onPress={reset} />
+        <Button label="Generar estimación" busy={busy} onPress={() => void submit()} />
+      </View>
+    </Card>
+  );
 
-        {result ? <ResultCard result={result} /> : null}
-      </ThemedView>
+  const sideColumn = (
+    <View style={wide ? styles.sideColumn : styles.stack}>
+      <RoundSummaryCard
+        domain={values.company_domain}
+        country={values.country}
+        stage={values.stage}
+        year={values.year}
+        modelVersion={options.model_version}
+      />
+      <ResultSlot result={result} />
+      <BeforeEstimateCard />
+    </View>
+  );
+
+  return (
+    <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <View style={styles.page}>
+        <PageTitle title="Estimar una ronda" subtitle="Completa los datos de la empresa para obtener una estimación." />
+        <Stepper steps={['Empresa', 'Ronda', 'Datos adicionales']} activeIndex={activeStep} />
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        <View style={wide ? styles.columns : styles.stack}>
+          {formCard}
+          {sideColumn}
+        </View>
+      </View>
     </ScrollView>
+  );
+}
+
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.formSection, { borderTopColor: theme.border }]}>
+      <ThemedText type="default" accessibilityRole="header" style={styles.sectionTitle}>
+        {title}
+      </ThemedText>
+      {children}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { padding: Spacing.four, alignItems: 'center' },
-  card: { width: '100%', maxWidth: MaxContentWidth - 200, gap: Spacing.four },
+  page: { width: '100%', maxWidth: MaxContentWidth + 500, gap: Spacing.four },
+  divider: { height: 1 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.four },
+  stack: { gap: Spacing.four },
+  mainColumn: { flex: 2 },
+  sideColumn: { flex: 1, minWidth: 280, gap: Spacing.four },
+  formSection: { borderTopWidth: 1, paddingTop: Spacing.four, gap: Spacing.three },
+  sectionTitle: { fontWeight: 700, fontSize: 20, lineHeight: 26 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  cell: { flex: 1, minWidth: 220 },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.three, borderTopWidth: 1, paddingTop: Spacing.four },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.three, padding: Spacing.four },
   errorNotice: { alignSelf: 'stretch', maxWidth: 520 },
 });
