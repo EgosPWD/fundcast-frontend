@@ -564,6 +564,26 @@ describe('redesigned screen', () => {
     expect(screen.getByRole('button', { name: 'Etapa' }).props.accessibilityHint).toBe('Sin elegir');
   });
 
+  it('disables Limpiar while the estimate is being computed', async () => {
+    let answer: (reply: Reply) => void = () => {};
+    globalThis.fetch = jest.fn(async (url: string, init: RequestInit) => {
+      const reply =
+        url.endsWith('/options') && init.method === 'GET'
+          ? { status: 200, body: options }
+          : await new Promise<Reply>((resolve) => (answer = resolve));
+      return { ok: reply.status < 300, status: reply.status, json: async () => reply.body };
+    }) as unknown as typeof fetch;
+    await render(<PredictScreen />);
+    await fillRequired();
+    await submit();
+
+    expect(screen.getByRole('button', { name: 'Limpiar' })).toBeDisabled();
+
+    await act(async () => answer({ status: 200, body: contractResponse }));
+    expect(await screen.findByText('US$ 4.15 M')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Limpiar' })).toBeEnabled();
+  });
+
   it('Limpiar also clears a validation error', async () => {
     mockApi();
     await render(<PredictScreen />);

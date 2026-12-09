@@ -259,7 +259,8 @@ export function PredictionForm() {
 
       {error ? <Notice tone="error" message={error} /> : null}
       <View style={[styles.footer, { borderTopColor: theme.border }]}>
-        <Button label="Limpiar" variant="secondary" onPress={reset} />
+        {/* While a prediction is in flight its answer would land on the cleared form. */}
+        <Button label="Limpiar" variant="secondary" disabled={busy} onPress={reset} />
         <Button label="Generar estimación" busy={busy} onPress={() => void submit()} />
       </View>
     </Card>
