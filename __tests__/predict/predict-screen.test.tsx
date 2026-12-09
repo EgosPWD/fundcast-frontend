@@ -1,12 +1,33 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import PredictScreen from '@/app/(app)/predict';
 
-const mockSession = { token: 'jwt-token' };
+const mockSession = { token: 'jwt-token', isAdmin: false };
+const mockPush = jest.fn();
+const mockFocus: { current: (() => void) | null } = { current: null };
 
 jest.mock('@/auth/session', () => ({
   useSession: () => mockSession,
 }));
+
+// The screen reloads its options every time the tab gains focus; tests trigger focus by hand.
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useRouter: () => ({ push: mockPush }),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      useEffect(() => {
+        mockFocus.current = () => void effect();
+        return effect();
+      }, [effect]);
+    },
+  };
+});
+
+beforeEach(() => {
+  mockSession.isAdmin = false;
+  mockPush.mockClear();
+});
 
 const options = {
   sectors: ['AI', 'Fintech', 'Healthtech'],
@@ -311,7 +332,7 @@ it('shows the detail of a 422 from the API', async () => {
 });
 
 it('explains a 503 as no active model', async () => {
-  mockApi({ status: 503, body: { detail: 'No active model' } });
+  mockApi({ status: 503, body: { detail: 'No active model version' } });
   await render(<PredictScreen />);
 
   await fillRequired();
@@ -333,4 +354,111 @@ it('hides the previous result when the form changes or fails validation', async 
   await fireEvent.changeText(screen.getByLabelText('Número de inversores'), 'x');
   await submit();
   expect(screen.queryByText('US$ 4.15 M')).toBeNull();
+});
+
+describe('first start, before any model exists', () => {
+  /** GET /options answers with each reply in turn (the last one repeats). */
+  function mockOptions(...replies: Reply[]) {
+    let call = 0;
+    globalThis.fetch = jest.fn(async () => {
+      const reply = replies[Math.min(call++, replies.length - 1)];
+      return { ok: reply.status < 300, status: reply.status, json: async () => reply.body };
+    }) as unknown as typeof fetch;
+  }
+  // The exact detail of ModelNotAvailableError in the API.
+  const noModel = { status: 503, body: { detail: 'No active model version' } };
+
+  it('guides an admin through the first training and opens the Training tab', async () => {
+    mockSession.isAdmin = true;
+    mockOptions(noModel);
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+    expect(screen.getByText('1. En Entrenamiento, sube un CSV con rondas de financiación.')).toBeTruthy();
+    expect(screen.getByText('2. Pulsa Reentrenar para crear la primera versión del modelo.')).toBeTruthy();
+    expect(screen.getByText('3. Vuelve a Predecir: el formulario se carga solo.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ir a Entrenamiento' }));
+    expect(mockPush).toHaveBeenCalledWith('/training');
+  });
+
+  it('tells a user to wait for an administrator, with no link to Training', async () => {
+    mockOptions(noModel);
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+    expect(
+      screen.getByText('Un administrador debe subir un CSV y entrenar el modelo. Cuando esté listo, vuelve a esta pestaña o pulsa Reintentar.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ir a Entrenamiento' })).toBeNull();
+  });
+
+  it('loads the form when the tab is focused again after the first training', async () => {
+    mockSession.isAdmin = true;
+    mockOptions(noModel, { status: 200, body: options });
+    await render(<PredictScreen />);
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+
+    await act(async () => mockFocus.current?.());
+
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
+    expect(screen.queryByText('Todavía no hay un modelo entrenado')).toBeNull();
+  });
+
+  it('loads the form from Reintentar on the card, without leaving the tab', async () => {
+    mockOptions(noModel, { status: 200, body: options });
+    await render(<PredictScreen />);
+    expect(await screen.findByText('Todavía no hay un modelo entrenado')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
+  });
+
+  it('keeps the loaded form when a refetch on focus fails', async () => {
+    mockOptions({ status: 200, body: options }, { status: 500, body: { detail: 'Database unavailable' } });
+    await render(<PredictScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Dominio de la empresa'), 'acme.io');
+
+    await act(async () => mockFocus.current?.());
+
+    expect(screen.getByLabelText('Dominio de la empresa').props.value).toBe('acme.io');
+    expect(screen.queryByText('Database unavailable')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
+  it('treats a 503 without the no-model detail as an outage, with a retry button', async () => {
+    mockSession.isAdmin = true;
+    mockOptions({ status: 503, body: { detail: 'Service Unavailable' } }, { status: 200, body: options });
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('El servicio no está disponible. Inténtalo de nuevo en unos segundos.')).toBeTruthy();
+    expect(screen.queryByText('Todavía no hay un modelo entrenado')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ir a Entrenamiento' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
+  });
+
+  it('keeps showing other errors with a retry button', async () => {
+    mockOptions({ status: 500, body: { detail: 'Database unavailable' } }, { status: 200, body: options });
+    await render(<PredictScreen />);
+
+    expect(await screen.findByText('Database unavailable')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
+  });
+});
+
+it('clears the round date when the round year changes to another year', async () => {
+  mockApi();
+  await render(<PredictScreen />);
+  await pick('Año de la ronda', '2025', '2025');
+  await fireEvent.changeText(screen.getByLabelText('Fecha de la ronda'), '2025-03-14');
+
+  await pick('Año de la ronda', '2025', '2025');
+  expect(screen.getByLabelText('Fecha de la ronda').props.value).toBe('2025-03-14');
+
+  await pick('Año de la ronda', '2022', '2022');
+  expect(screen.getByLabelText('Fecha de la ronda').props.value).toBe('');
 });

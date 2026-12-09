@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, type KeyboardTypeOptions } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -15,18 +16,28 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { fetchOptions, requestPrediction } from './api';
+import { NoModelCard } from './no-model-card';
 import { OptionPicker } from './option-picker';
 import { ResultCard } from './result-card';
+import { RoundDateField } from './round-date-field';
 import { defaultPredictForm, fieldLabels, type PredictField, validatePredictForm } from './validation';
 
 type OptionsState =
   | { status: 'loading' }
   | { status: 'ready'; options: OptionsResponse }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; noModel: boolean };
+
+// Detail of the API's ModelNotAvailableError. A 503 from a proxy or a restarting API is an outage instead.
+const NO_MODEL_DETAIL = 'No active model version';
+
+function isNoModel(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 503 && e.detail === NO_MODEL_DETAIL;
+}
 
 function errorMessage(e: unknown): string {
   if (!(e instanceof ApiError)) return 'Algo salió mal. Inténtalo de nuevo.';
-  if (e.status === 503) return 'No hay un modelo activo todavía. Un administrador debe subir un CSV y reentrenar el modelo.';
+  if (isNoModel(e)) return 'No hay un modelo activo todavía. Un administrador debe subir un CSV y reentrenar el modelo.';
+  if (e.status === 503) return 'El servicio no está disponible. Inténtalo de nuevo en unos segundos.';
   return e.detail;
 }
 
@@ -41,7 +52,8 @@ function foundedYears(roundYear: string): string[] {
 
 export function PredictionForm() {
   const theme = useTheme();
-  const { token } = useSession();
+  const { token, isAdmin } = useSession();
+  const router = useRouter();
   const [optionsState, setOptionsState] = useState<OptionsState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
   const [values, setValues] = useState(defaultPredictForm);
@@ -49,19 +61,32 @@ export function PredictionForm() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PredictResponse | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchOptions(token)
-      .then((options) => {
-        if (!cancelled) setOptionsState({ status: 'ready', options });
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setOptionsState({ status: 'error', message: errorMessage(e) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token, reloadKey]);
+  // Reload on every focus: after the first training (or a retrain) the Predict tab picks up
+  // the new model without a manual retry. useFocusEffect needs a stable callback.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      fetchOptions(token)
+        .then((options) => {
+          if (!cancelled) setOptionsState({ status: 'ready', options });
+        })
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          // A failed refetch keeps the form already on screen (with its values and estimate):
+          // the error only replaces the screen while nothing has loaded yet.
+          setOptionsState((current) =>
+            current.status === 'ready'
+              ? current
+              : { status: 'error', message: errorMessage(e), noModel: isNoModel(e) },
+          );
+        });
+      return () => {
+        cancelled = true;
+      };
+      // reloadKey is the Reintentar trigger: a new key makes a new callback, which refetches.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, reloadKey]),
+  );
 
   function retryOptions() {
     setOptionsState({ status: 'loading' });
@@ -74,6 +99,8 @@ export function PredictionForm() {
       // Dependent fields: a city belongs to its country; a founding year cannot follow the round year.
       if (field === 'country' && text !== current.country) next.city = '';
       if (field === 'year' && next.founded_year && Number(next.founded_year) > Number(text)) next.founded_year = '';
+      // The round date must be in the round year: a date from another year is cleared.
+      if (field === 'year' && next.announced_date && !next.announced_date.startsWith(`${text}-`)) next.announced_date = '';
       return next;
     });
     // The shown estimate belongs to the previous inputs: hide it as soon as they change.
@@ -106,7 +133,7 @@ export function PredictionForm() {
         label={fieldLabels[field]}
         required={required}
         helper={helper}
-        autoCapitalize={field === 'company_domain' || field === 'announced_date' ? 'none' : 'sentences'}
+        autoCapitalize={field === 'company_domain' ? 'none' : 'sentences'}
         keyboardType={keyboard}
         value={values[field]}
         onChangeText={(text) => update(field, text)}
@@ -118,6 +145,13 @@ export function PredictionForm() {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator accessibilityLabel="Cargando opciones" color={theme.accent} />
+      </ThemedView>
+    );
+  }
+  if (optionsState.status === 'error' && optionsState.noModel) {
+    return (
+      <ThemedView style={styles.centered}>
+        <NoModelCard isAdmin={isAdmin} onGoToTraining={() => router.push('/training')} onRetry={retryOptions} />
       </ThemedView>
     );
   }
@@ -161,7 +195,13 @@ export function PredictionForm() {
 
         <Section index="1" title="La ronda" description="Datos básicos de la ronda que quieres estimar.">
           {picker('year', ROUND_YEARS, { required: true })}
-          {textField('announced_date', 'numbers-and-punctuation', 'Formato AAAA-MM-DD, del mismo año de la ronda.', true)}
+          <RoundDateField
+            label={fieldLabels.announced_date}
+            year={values.year}
+            value={values.announced_date}
+            onChange={(text) => update('announced_date', text)}
+            required
+          />
           {picker('founded_year', foundedYears(values.year), { required: true })}
           {picker('stage', options.stages, { required: true })}
           {picker('sector', options.sectors, { required: true })}

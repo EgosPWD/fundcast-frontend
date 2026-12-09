@@ -10,9 +10,9 @@ Backend: [fundcast-api](https://github.com/EgosPWD/fundcast-api).
 | --- | --- | --- |
 | Inicio de sesión | `/sign-in` | Acceso con correo y contraseña |
 | Registro | `/register` | Alta de una cuenta nueva |
-| Predecir | `/predict` | Formulario para estimar el monto de una ronda; la fecha de la ronda y el dominio de la empresa son obligatorios (pantalla inicial tras iniciar sesión) |
+| Predecir | `/predict` | Formulario para estimar el monto de una ronda; la fecha de la ronda (en web, un calendario limitado al año de la ronda) y el dominio de la empresa son obligatorios (pantalla inicial tras iniciar sesión). Sin modelo activo, muestra los primeros pasos y, para un admin, un botón a Entrenamiento |
 | Historial | `/history` | Predicciones realizadas por el usuario, con el resultado de la IA y el resultado real |
-| Validar | `/validate` | Llenar a mano el monto real de cada predicción (opcional). El modelo se reentrena solo con montos reales |
+| Validar | `/validate` | Llenar a mano el monto real de cada predicción (opcional); una vez guardado queda de solo lectura y se corrige con ✎ Editar. El modelo se reentrena solo con montos reales |
 | Métricas | `/metrics` | Métricas del modelo activo |
 | Entrenamiento | `/training` | Carga de un CSV con el resumen de filas enviadas, cargadas, duplicadas e inválidas, y reentrenamiento del modelo. **Solo administradores** |
 

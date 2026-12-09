@@ -112,12 +112,67 @@ it('shows the API detail when the save fails', async () => {
   expect(screen.getByText('Resultado real: sin validar')).toBeTruthy();
 });
 
-it('shows an already validated prediction with its real amount prefilled', async () => {
-  fetchMock.mockResolvedValueOnce(respond(page([item({ actual_amount_usd: 3000000 })])));
-  await render(<ValidateScreen />);
+describe('a prediction that already has its real amount', () => {
+  const editButton = () => screen.getByRole('button', { name: 'Editar valor real de la predicción 104' });
 
-  expect(await screen.findByText('Resultado real: US$ 3,000,000')).toBeTruthy();
-  await waitFor(() => expect(amountInput().props.value).toBe('3000000'));
+  it('shows the amount read-only with a pencil button to edit it', async () => {
+    fetchMock.mockResolvedValueOnce(respond(page([item({ actual_amount_usd: 3000000 })])));
+    await render(<ValidateScreen />);
+
+    expect(await screen.findByText('Resultado real: US$ 3,000,000')).toBeTruthy();
+    expect(editButton()).toBeTruthy();
+    expect(screen.getByText('✎ Editar')).toBeTruthy();
+    expect(screen.queryByLabelText('Monto real (USD) de la predicción 104')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar valor real de la predicción 104' })).toBeNull();
+  });
+
+  it('becomes read-only right after it is saved', async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(page([item()])))
+      .mockResolvedValueOnce(respond(item({ actual_amount_usd: 1750000 })));
+    await render(<ValidateScreen />);
+
+    await fireEvent.changeText(await screen.findByLabelText('Monto real (USD) de la predicción 104'), '1750000');
+    await fireEvent.press(saveButton());
+
+    expect(await screen.findByRole('button', { name: 'Editar valor real de la predicción 104' })).toBeTruthy();
+    expect(screen.queryByLabelText('Monto real (USD) de la predicción 104')).toBeNull();
+  });
+
+  it('edits the saved amount with the pencil and saves the new one', async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond(page([item({ actual_amount_usd: 3000000 })])))
+      .mockResolvedValueOnce(respond(item({ actual_amount_usd: 3200000 })));
+    await render(<ValidateScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Editar valor real de la predicción 104' }));
+    expect(amountInput().props.value).toBe('3000000');
+    await fireEvent.changeText(amountInput(), '3200000');
+    await fireEvent.press(saveButton());
+
+    expect(await screen.findByText('Resultado real: US$ 3,200,000')).toBeTruthy();
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ actual_amount_usd: 3200000 });
+    expect(editButton()).toBeTruthy();
+  });
+
+  it('cancels an edit without calling the API', async () => {
+    fetchMock.mockResolvedValueOnce(respond(page([item({ actual_amount_usd: 3000000 })])));
+    await render(<ValidateScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Editar valor real de la predicción 104' }));
+    await fireEvent.changeText(amountInput(), 'abc');
+    await fireEvent.press(saveButton());
+    expect(await screen.findByText('El monto real debe ser un número mayor que 0.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar edición de la predicción 104' }));
+
+    expect(screen.getByText('Resultado real: US$ 3,000,000')).toBeTruthy();
+    expect(screen.queryByText('El monto real debe ser un número mayor que 0.')).toBeNull();
+    expect(screen.queryByLabelText('Monto real (USD) de la predicción 104')).toBeNull();
+    await fireEvent.press(editButton());
+    expect(amountInput().props.value).toBe('3000000');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 it('explains the empty state', async () => {
