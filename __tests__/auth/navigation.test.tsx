@@ -170,6 +170,15 @@ describe('model badge', () => {
 describe('wide layout sidebar', () => {
   beforeEach(() => setWindowWidth(1200));
 
+  it('opens another screen when a sidebar item is pressed', async () => {
+    mockSession.current = makeSession('signedIn', 'user');
+    await renderRouter(routes, { initialUrl: '/predict' });
+
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Historial' }));
+
+    await waitFor(() => expect(screen).toHavePathname('/history'));
+  });
+
   it('shows the brand, the role and the active model for a user, without Entrenamiento', async () => {
     mockOptions(200, optionsBody(3));
     mockSession.current = makeSession('signedIn', 'user');
