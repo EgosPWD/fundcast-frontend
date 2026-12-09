@@ -39,7 +39,7 @@ export function TrainingScreen() {
         />
         <Stepper steps={STEPS} activeIndex={uploaded ? 1 : 0} />
         <View style={styles.columns}>
-          <View style={styles.main}>
+          <View style={styles.main} testID="training-main-column">
             <UploadSection token={token} onUploaded={() => setUploaded(true)} />
             <RetrainSection
               token={token}
@@ -47,7 +47,7 @@ export function TrainingScreen() {
               onRetrained={handleRetrained}
             />
           </View>
-          <View style={styles.side}>
+          <View style={styles.side} testID="training-side-column">
             <ModelStatusCard active={metrics.data?.active ?? null} />
             <ProgressCard retraining={retraining} />
             <RealDataCard />
@@ -68,6 +68,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.four, alignItems: 'flex-start' },
-  main: { flexGrow: 2, flexBasis: 480, gap: Spacing.four },
-  side: { flexGrow: 1, flexBasis: 300, gap: Spacing.four },
+  // flexShrink: React Native defaults to 0, so on a phone a 480 basis would overflow instead of fitting.
+  main: { flexGrow: 2, flexShrink: 1, flexBasis: 480, minWidth: 0, gap: Spacing.four },
+  side: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: Spacing.four },
 });

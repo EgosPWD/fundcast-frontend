@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 
 import TrainingScreen from '@/app/(app)/training';
@@ -80,6 +81,17 @@ const uploadButton = () => screen.getByRole('button', { name: 'Seleccionar CSV' 
 const retrainButton = () => screen.getByRole('button', { name: 'Reentrenar modelo' });
 
 beforeEach(() => jest.clearAllMocks());
+
+describe('layout', () => {
+  it('lets both columns shrink so a phone stacks them instead of overflowing', async () => {
+    mockFetch(200, {});
+    await render(<TrainingScreen />);
+
+    for (const id of ['training-main-column', 'training-side-column']) {
+      expect(StyleSheet.flatten(screen.getByTestId(id).props.style)).toMatchObject({ flexShrink: 1, minWidth: 0 });
+    }
+  });
+});
 
 describe('upload training CSV', () => {
   it('sends the picked CSV as multipart field "file" with the token and shows the counts', async () => {
