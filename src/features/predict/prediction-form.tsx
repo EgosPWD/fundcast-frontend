@@ -72,7 +72,13 @@ export function PredictionForm() {
         })
         .catch((e: unknown) => {
           if (cancelled) return;
-          setOptionsState({ status: 'error', message: errorMessage(e), noModel: isNoModel(e) });
+          // A failed refetch keeps the form already on screen (with its values and estimate):
+          // the error only replaces the screen while nothing has loaded yet.
+          setOptionsState((current) =>
+            current.status === 'ready'
+              ? current
+              : { status: 'error', message: errorMessage(e), noModel: isNoModel(e) },
+          );
         });
       return () => {
         cancelled = true;

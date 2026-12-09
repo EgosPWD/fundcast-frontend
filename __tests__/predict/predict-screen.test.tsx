@@ -415,6 +415,18 @@ describe('first start, before any model exists', () => {
     expect(await screen.findByLabelText('Dominio de la empresa')).toBeTruthy();
   });
 
+  it('keeps the loaded form when a refetch on focus fails', async () => {
+    mockOptions({ status: 200, body: options }, { status: 500, body: { detail: 'Database unavailable' } });
+    await render(<PredictScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Dominio de la empresa'), 'acme.io');
+
+    await act(async () => mockFocus.current?.());
+
+    expect(screen.getByLabelText('Dominio de la empresa').props.value).toBe('acme.io');
+    expect(screen.queryByText('Database unavailable')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+
   it('treats a 503 without the no-model detail as an outage, with a retry button', async () => {
     mockSession.isAdmin = true;
     mockOptions({ status: 503, body: { detail: 'Service Unavailable' } }, { status: 200, body: options });
