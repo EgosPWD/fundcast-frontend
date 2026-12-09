@@ -34,11 +34,12 @@ jobs:
           CONFIG__FALLBACK_MODELS: "[]"
           # deepseek-v4.1-flash on opencode Go: 1M context window, 384k max output.
           # The model is not in PR-Agent's/LiteLLM's tables, so it needs an explicit input budget.
-          # 100k is enough for almost any PR. Larger inputs slow the review (high reasoning
-          # scales with input) and PR-Agent compresses diffs above this limit anyway.
-          CONFIG__CUSTOM_MODEL_MAX_TOKENS: "100000"
+          # PR-Agent treats this as the whole context window and subtracts MAX_OUTPUT_TOKENS from it:
+          # 300k - 200k output leaves 100k for the diff, enough for almost any PR. Larger inputs slow
+          # the review (high reasoning scales with input) and PR-Agent compresses diffs above it.
+          CONFIG__CUSTOM_MODEL_MAX_TOKENS: "300000"
           # PR-Agent clamps every model to max_model_tokens (default 32000); raise it to match.
-          CONFIG__MAX_MODEL_TOKENS: "100000"
+          CONFIG__MAX_MODEL_TOKENS: "300000"
           # Reviews generate ~50k output tokens (mostly reasoning) and take more than 300 s; large PRs need more.
           # On the Go endpoint this model only accepts "high"/"max" reasoning, so it cannot be lowered here.
           CONFIG__AI_TIMEOUT: "900"
