@@ -25,7 +25,17 @@ export function RoundDateField({ label, year, value, onChange, required }: Round
         disabled={!bounds}
         onChange={(event) => onChange(event.target.value)}
         style={{
-          ...inputStyle,
+          // A DOM <input> takes CSS, so the React Native shorthands of inputStyle are spelled out.
+          borderWidth: inputStyle.borderWidth,
+          borderRadius: inputStyle.borderRadius,
+          minHeight: inputStyle.minHeight,
+          fontSize: inputStyle.fontSize,
+          paddingLeft: inputStyle.paddingHorizontal,
+          paddingRight: inputStyle.paddingHorizontal,
+          paddingTop: inputStyle.paddingVertical,
+          paddingBottom: inputStyle.paddingVertical,
+          boxSizing: 'border-box',
+          width: '100%',
           borderStyle: 'solid',
           fontFamily: 'inherit',
           color: theme.text,

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import { Spacing } from '@/constants/theme';
 import { RoundDateField } from '@/features/predict/round-date-field.web';
 import { roundDateBounds } from '@/features/predict/validation';
 
@@ -30,5 +31,20 @@ describe('RoundDateField on web', () => {
 
     expect(screen.getByLabelText('Fecha de la ronda').props.disabled).toBe(true);
     expect(screen.getByText('Elige primero el año de la ronda.')).toBeTruthy();
+  });
+
+  it('styles the DOM input with CSS properties, not React Native shorthands', async () => {
+    await render(<RoundDateField label="Fecha de la ronda" year="2019" value="" onChange={jest.fn()} />);
+
+    const style = screen.getByLabelText('Fecha de la ronda').props.style;
+    expect(style).toMatchObject({
+      paddingLeft: Spacing.three,
+      paddingRight: Spacing.three,
+      paddingTop: Spacing.two,
+      paddingBottom: Spacing.two,
+      boxSizing: 'border-box',
+    });
+    expect(style).not.toHaveProperty('paddingHorizontal');
+    expect(style).not.toHaveProperty('paddingVertical');
   });
 });
